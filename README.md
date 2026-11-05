@@ -2,58 +2,58 @@
 
 **Evidence-Grounded AI Video Generation and Fact-Checking Platform**
 
-> e2ecg (End-to-End Content Generation) turns a user's idea into a short video draft while adding a claim-level fact-checking layer that checks factual statements against retrieved evidence before they move into production.
+> e2ecg (End-to-End Content Generation) turns a user's idea into a short video draft while fact-checking **both what the script says and what the video shows**: factual claims are checked against tiered, trust-listed evidence, and every visual is verified against the narration it accompanies, before anything is finalized.
 
-Version 1.2 · Scope: **Publicly deployed on free-tier cloud platforms** · Status: Planning / Pre-implementation
+Version 1.3 · Scope: **Publicly deployed on free-tier cloud platforms** · Status: Planning / Pre-implementation
 
 ## Overview
 
 e2ecg is a web-first platform for planning, generating, reviewing, and exporting short-form video content. A user submits a topic or idea, and the system coordinates an asynchronous workflow that can:
 
-1. Create a content plan and draft script with an AI model.
-2. Extract checkable factual claims from the script.
-3. Retrieve relevant external sources and evaluate the evidence for each claim.
-4. Flag claims that are contradicted, unsupported, or uncertain for revision or human review.
-5. Gather suitable media assets, generate narration, and compose a video from the reviewed script.
-6. Render a platform-ready video the user can preview and download.
-7. Show progress, evidence, decisions, artifacts, and job history in the web app.
+1. Create a content plan and draft script with an AI model, including a planned visual for each segment.
+2. Break the script into atomic, standalone factual claims.
+3. Retrieve evidence from a tiered set of sources (earlier checks, published fact-checks, a curated trust list, and only then the open web) and assess each claim against it.
+4. Flag claims that are contradicted, unsupported, conflicting, or could not be checked, and route them to revision or human review.
+5. Gather media, then **verify that each visual actually depicts what the narration says** (an apple fact must not sit on a banana clip), with a fallback to safe text cards when it cannot be verified.
+6. Generate narration, compose and render the video, then **re-verify the rendered video** against what was approved.
+7. Show progress, evidence, source tiers, decisions, visual checks, artifacts, and job history in the web app, and export a fact-check report.
 
-The key differentiator is **evidence-grounded fact-checking within the content-generation workflow**. The goal is not to promise that every generated statement is always correct. Instead, the system makes factual claims visible, links them to evidence, distinguishes different evidence outcomes, and provides a review path before a video is finalized.
-
-The application is designed for transparency: users can inspect each workflow stage, review claim-level evidence and decisions, view generated artifacts, and manage their own jobs and account history.
+The key differentiator is **evidence-grounded fact-checking within the content-generation workflow, covering text and visuals**. The goal is not to promise that every generated statement is always correct. Instead, the system makes factual claims and visuals inspectable, links each claim to evidence with a stated trust level, distinguishes different evidence outcomes, never lets a failed check pass as a verdict, and provides a review path before a video is finalized.
 
 ## Scope of This Version
 
-This version targets **one deployment option only: a publicly reachable deployment on free-tier cloud platforms, with zero recurring cost.** "Free" here means *free within quotas*: every platform below has limits, some of which changed during 2026, so the design treats quotas as a first-class constraint instead of an afterthought. A fully local development stack (Docker Compose) mirrors the deployed one so the project can be built and demoed without any cloud account.
+This version targets **one deployment option only: a publicly reachable deployment on free-tier cloud platforms, with zero recurring cost.** "Free" here means *free within quotas*: every platform below has limits, some of which changed during 2026, so the design treats quotas as a first-class constraint. A fully local development stack (Docker Compose) mirrors the deployed one so the project can be built and demoed without any cloud account.
 
-Think of it as a food truck with rented storage. The truck (a free VM) does the cooking. The pantry (managed database) and the cold storage (object storage) live *off* the truck, so if the truck is towed, the inventory survives and a new truck can be driven in.
+Think of it as a food truck with rented storage. The truck (a free VM) does the cooking. The pantry (managed database) and the cold storage (object storage) live *off* the truck, so if the truck is towed, the inventory survives and a new truck can be driven in. The fact-check pipeline is the inspector at the pass: nothing leaves until both the recipe and the plate have been checked.
 
 | Area | In scope (this version) | Deferred (post-MVP) |
 |---|---|---|
-| Deployment | Hybrid free-tier cloud: Vercel Hobby (UI) + Oracle Always Free VM (API, workers, Temporal) + Neon (app database) + Cloudflare R2 (artifacts). Local Compose stack for development. | Paid / managed mode, `DEPLOYMENT_MODE` switch, Free → Paid migration |
-| Auth | Auth.js (self-hosted logic, sessions or tokens backed by the app database) | Clerk or other hosted auth |
-| Orchestration | Self-hosted Temporal on the VM | Temporal Cloud (it has trial credits but no permanent free tier) |
-| LLM | One free-tier hosted API behind one interface, plus an optional second free provider as a quota fallback | Paid providers |
-| Evidence | A small, documented set of free or open sources | Licensed data providers |
+| Deployment | Hybrid free-tier cloud: Vercel Hobby (UI) + Oracle Always Free VM (API, workers, Temporal, local vision scoring) + Neon (app database) + Cloudflare R2 (artifacts). Local Compose stack for development. | Paid / managed mode, `DEPLOYMENT_MODE` switch, Free → Paid migration |
+| Auth | Auth.js (sessions or tokens backed by the app database) | Clerk or other hosted auth |
+| Orchestration | Self-hosted Temporal on the VM | Temporal Cloud (trial credits only, no permanent free tier) |
+| LLM | One free-tier hosted API behind one interface (including a vision-capable model), plus an optional second free provider as a quota fallback | Paid providers |
+| Evidence | **Tiered retrieval**: evidence ledger → existing fact-checks → trusted sources (Wikidata/Wikipedia, trust-list-restricted search) → open web, governed by a versioned trust list | Licensed data providers, direct statistical-agency APIs |
+| Visual verification | Local CLIP-family scoring on the VM + a bounded vision-LLM check for claim-bearing segments + deterministic post-render checks | Hosted vision services, OCR, video-level temporal checks |
 | Voice | Local TTS (Piper) on the VM | Hosted TTS |
-| Media | Stock APIs (Pexels/Pixabay) + user-provided assets | Generative image providers |
+| Media | Stock APIs (Pexels/Pixabay) + user-provided assets; text/data cards as the safe fallback | Generative image providers |
 | Storage | Cloudflare R2 (MinIO only in the local dev stack) | Other S3-compatible stores |
 | Composition | FFmpeg-first composition sized for a small VM | Remotion templates if resources and license terms allow |
-| Output | Preview + **download** of the rendered video and captions | One-click publishing to YouTube/TikTok |
+| Output | Preview, **download** of the rendered video and captions, and an exportable fact-check report | One-click publishing to YouTube/TikTok |
 | Notifications | In-app status (SSE + job history) | Email notifications |
-| Observability | Structured JSON logs, private Temporal UI, DB-backed stage metrics, a free uptime monitor | Grafana/Prometheus/Loki, OpenTelemetry tracing |
+| Observability | Structured JSON logs, private Temporal UI, DB-backed stage and fact-check metrics, a free uptime monitor | Grafana/Prometheus/Loki, OpenTelemetry tracing |
 
-Provider interfaces are still kept for the services most likely to change (LLM, evidence, TTS, storage), but each gets one implementation in this version. The single sanctioned exception is the LLM interface, which may have a second free provider as a fallback, because exhausted free quotas are the most likely way for this system to fail.
+Provider interfaces are kept for the services most likely to change (LLM, evidence, vision scoring, media, TTS, storage), but each gets one implementation in this version. The single sanctioned exception is the LLM interface, which may have a second free provider as a fallback, because exhausted free quotas are the most likely way for this system to fail.
 
 ## Product Goals
 
 - Reduce the manual work required to create social-ready short videos.
 - Integrate claim-level fact-checking into generation rather than treating it as a disconnected final proofreading step.
-- Make evidence and uncertainty inspectable, with source links and clear claim statuses.
-- Route contradicted, unsupported, or ambiguous claims to revision or human review before production continues.
+- **Check what the video shows, not only what the script says.**
+- Make evidence, source trust levels, and uncertainty inspectable, with source links, quotes, and clear claim statuses.
+- Route contradicted, unsupported, conflicting, or uncheckable claims and visuals to revision or human review before production is finalized.
 - Provide end-to-end automation with human-visible checkpoints and user control.
 - Support resumable workflows, per-user data isolation, and observable job execution.
-- Stay at zero recurring cost by enforcing explicit per-job and per-user limits derived from free-tier quotas, so usage can never silently exceed them.
+- Stay at zero recurring cost by enforcing explicit per-job and per-user limits derived from free-tier quotas, so usage never silently exceeds them.
 
 ## Core User Experience
 
@@ -67,85 +67,171 @@ Users provide:
 
 ### 2. Generate a Plan and Draft Script
 
-The planning service turns the idea into a structured content plan and draft script. The script should be structured enough for later stages to identify factual claims, map claims to script passages, and connect reviewed text to the final video.
+The planning service turns the idea into a structured content plan and draft script. The script is split into **segments** with stable IDs. Each segment carries a **visual intent**: what should be on screen, how strictly it will be checked (`literal`, `illustrative`, or a rendered `text_card`/`data_card`), and a list of plausible look-alikes the visual must not be mistaken for. Later stages use these IDs to connect claims, visuals, captions, and the final video.
 
 ### 3. Review Claim-Level Fact-Checks
 
-The fact-checking stage identifies factual claims that can be evaluated against external evidence. For each claim, the interface should show:
-- The claim text and where it appears in the script.
-- Retrieved sources and links to the relevant evidence.
-- The assessment outcome and a short explanation.
-- Any limitations, such as weak evidence, conflicting sources, or insufficient information.
-- Whether the claim can proceed, should be revised, or needs human review.
+For each checkable claim the interface shows:
+- The claim, rewritten to stand alone, and where it appears in the script.
+- The sources used, each labeled with its **trust tier**, its type (web page, structured data, existing fact-check, earlier check), publisher, dates, a verified quote, and its stance toward the claim.
+- The assessment outcome, the flags that explain it, and a plain-language breakdown of how the outcome was reached.
+- Whether the claim can proceed, needs revision, or needs research.
 
 Use these outcome labels consistently:
 
 | Status | Meaning | Expected handling |
 |---|---|---|
-| **Supported** | Retrieved evidence supports the claim to the extent assessed. | May proceed, subject to the configured review policy. |
-| **Contradicted** | Retrieved evidence conflicts with the claim. | Flag for correction or human review; do not silently pass it through. |
-| **Unsupported** | The search did not find adequate evidence supporting the claim. This does not by itself prove the claim is false. | Request a source, revise, remove, or send for review. |
-| **Insufficient / conflicting evidence** | Available evidence is too limited, ambiguous, or inconsistent to make a reliable assessment. | Preserve uncertainty and request human review or further research. |
+| **Supported** | Trusted evidence supports the claim and the sufficiency requirements are met. | May proceed. |
+| **Contradicted** | Trusted evidence conflicts with the claim. | Blocking: correct it, remove it, or accept it with a written rationale. |
+| **Unsupported** | The full planned search found no adequate evidence. This does not by itself prove the claim is false. | Blocking: request a source, revise, remove, or accept with a rationale. |
+| **Insufficient / conflicting evidence** | Evidence is too limited, only from untrusted sources, ambiguous, stale, partial, or trusted sources disagree. | Blocking: flags state which, and the user decides. |
 
-**Check state (separate from the outcome).** A claim's *outcome* describes what the evidence says. A claim's *check state* describes whether the check actually ran: `completed`, `incomplete` (e.g., search timeout, quota exhausted, provider error), or `skipped_by_limit` (the per-job claim cap was reached). An incomplete check has **no outcome** and is shown to the user as "Check incomplete", never as Unsupported. Think of a lab report: "negative" and "inconclusive" are results, while "sample lost in transit" is a different kind of fact and needs its own box on the form. On free tiers this matters even more, because quota exhaustion will be a routine cause of incomplete checks.
+**Check state (separate from the outcome).** A claim's *outcome* describes what the evidence says. Its *check state* describes whether the check actually ran: `completed`, `incomplete` (search timeout, quota exhausted, provider error, invalid model output), or `skipped_by_limit` (the per-job claim cap was reached). An incomplete check has **no outcome** and is shown as "Check incomplete", never as Unsupported. Think of a lab report: "negative" and "inconclusive" are results, while "sample lost in transit" is a different kind of fact and needs its own box on the form. On free tiers this matters even more, because quota exhaustion will be a routine cause of incomplete checks.
+
+**Flags** explain an outcome: `conflict`, `only_untrusted_sources`, `below_corroboration_bar`, `needs_tier_a`, `stale`, `scope_mismatch`, `partial_support`, and `model_disagreement`.
 
 These labels describe the system's evidence assessment, not a guarantee of truth. Source quality, recency, context, and retrieval coverage can affect the result. A lack of retrieved evidence must not automatically be treated as proof that a claim is false.
 
-### 4. Continue Through Video Production
+### 4. Review Visuals
 
-Once the script passes the configured review gate (or the user explicitly resolves flagged claims), the workflow can continue through:
-- A script-level content safety check.
-- Media discovery and curation.
-- Voice-over generation.
-- Timeline, caption, and audio composition.
-- Video rendering.
-- Manual review and download.
+After media is collected, the interface shows each segment's chosen visual next to its narration and linked claim, with the alignment result (`aligned`, `mismatch`, `uncertain`, or "Check incomplete") and the reason. If a visual cannot be verified, the system automatically falls back to a better candidate, a neutral visual, or a text card. The user can swap any visual, upload their own, or switch to a text card. The review is blocking only when a user-chosen visual fails, when the fallback is disabled, or when the user opts in to "review every visual".
 
-The system should preserve traceability from a reviewed claim to its script passage and, where feasible, to the segment in which it appears in the rendered video. To make this feasible, each script segment carries a stable ID that flows through composition into the render spec and caption file.
+### 5. Continue Through Video Production
 
-### 5. Track Jobs and Review History
+Once the script passes the claim gate (or the user explicitly resolves flagged claims) and the content check, the workflow continues through voice-over, composition, rendering, **post-render verification**, and manual review and download. The system preserves traceability from a claim to its script segment, to the verified asset shown during that segment, and to its time range in the rendered video.
+
+### 6. Track Jobs and Review History
 
 Users can:
 - View overall and per-stage progress.
-- Inspect logs, outputs, evidence, and errors.
+- Inspect logs, outputs, evidence, source tiers, retrieval queries, visual checks, and errors.
 - Watch generated videos and review scripts, media, and audio artifacts.
-- See which claims were flagged and how they were resolved.
+- See which claims and visuals were flagged and how they were resolved, and which were accepted by the user as overrides.
+- Download a **fact-check report** with every claim, source, quote, outcome, decision, and visual verification.
 - Retry a failed stage or revise and rerun a previous job.
 - Browse job history with filtering and search.
 - Delete a job and its stored artifacts and evidence.
 - See when a job or artifact will expire under the retention policy.
+
+## Fact-Checking Pipeline
+
+This is the project's core contribution. The full specification is in `ARCHITECTURE.md` §4; this section states what it does.
+
+### Guarantees
+
+1. **Two surfaces are checked: words and pictures.**
+2. **Evidence-only verdicts.** The assessor never answers "is this true?"; it reports what each supplied source says about the claim.
+3. **Models label evidence; code decides the verdict.** Per-source stance labels come from a model, but the outcome is computed by a deterministic aggregator using source tiers and policy.
+4. **Trust is enforced in code**, through domain restrictions and tier rules, never merely requested in a prompt.
+5. **No quote, no evidence.** Every quote a model cites is verified by code to appear verbatim in the retrieved passage.
+6. **A failed check is not a verdict.** `unsupported` is assigned only after the planned retrieval path ran to completion; otherwise the check is `incomplete`.
+7. **Nothing passes silently.** Blocking items stay blocking until a human records an immutable decision, and user overrides are never turned into "verified" facts.
+8. **Everything is reproducible and auditable**: queries, tiers, models, prompt versions, trust-list version, and decisions are stored.
+
+### Stages (F1–F9)
+
+**F1 — Script preparation.** The script is stored as segments with stable IDs and per-segment `visual_intent`. Segments carrying statistics, dates, or abstract claims default to rendered cards, because a stock photo cannot verify a number and may imply the wrong thing.
+
+**F2 — Claim extraction.** One structured pass plus a batch self-check:
+- *Selection:* each sentence is labeled verifiable, partially verifiable, or non-verifiable (opinion, prediction, subjective, call to action, or unresolved ambiguity). Nothing is dropped silently.
+- *Disambiguation:* pronouns, relative times ("last year"), and vague scope are resolved from the script's own context; what cannot be resolved is flagged with a clarification hint.
+- *Decomposition:* compound statements become **atomic, standalone** claims with units, qualifiers, and subjects spelled out.
+- *Tagging:* each claim gets a type (statistic, date/event, attribution, causal/scientific, general fact, other), a topic, entities, a time scope, a structured numeric value where relevant, and `high_impact` (health, legal/financial, safety, elections, accusations) and `time_sensitive` flags.
+- *Cap:* if claims exceed the per-job cap, they are ranked by impact and importance; the overflow is shown as `skipped_by_limit`.
+
+**F3 — Query planning.** One batched model call plans up to two non-leading queries per claim, tagged `neutral`, `support_seeking`, or `contradiction_seeking`. High-impact and causal/scientific claims must get a contradiction-seeking query, to counter confirmation bias. If the model call fails, template queries are used.
+
+**F4 — Tiered evidence retrieval.** Sources are tried cheapest and most trusted first, and the cascade stops as soon as the evidence is sufficient:
+
+| Retrieval tier | Source | Cost |
+|---|---|---|
+| 0 | **Evidence ledger**: earlier evidence-based assessments with their provenance (never user overrides) | Free |
+| 1 | **Existing fact-checks** from a fact-check claim-search API, kept only if the publisher is trusted and the review addresses the same claim | Free within quota |
+| 2a | **Structured knowledge**: Wikidata and Wikipedia | Free |
+| 2b | **Trust-list-restricted search**, with our own fetch of the top pages | Search credits |
+| 3 | **Open web** (denylist applied), only if tiers 0–2 were not sufficient and web budget remains | Search credits (scarcest) |
+
+Think of a library: the librarian's own shelves, then published corrections, then the vetted reference section, and only last the open street.
+
+**F5 — Evidence processing.** Pages are fetched through an SSRF-guarded fetcher, reduced to main text, split into passages, and ranked against the claim (keyword match boosted by entity and number matches). Evidence is grouped by **independence** (ten outlets repeating one wire story count as one source), and **freshness** is computed (stale evidence cannot support a time-sensitive claim). Only metadata and a short verified quote are stored; full page text is never persisted.
+
+**F6 — Claim assessment.**
+1. *Stance labeling (model, no tools):* for each source, does it address this claim (exact, partial, none), and does it support, contradict, give mixed evidence, or is it irrelevant? Each answer comes with a verbatim quote and, for numbers, the extracted value.
+2. *Validation (code):* schema, known evidence IDs, and verbatim-quote check.
+3. *Verdict aggregation (code):* numbers and time scopes are compared by code; trusted and untrusted sources are weighed by policy.
+
+| Situation | Outcome |
+|---|---|
+| Full retrieval path ran; no relevant evidence | Unsupported |
+| Relevant evidence only from untrusted sources | Insufficient/conflicting (`only_untrusted_sources`) |
+| Trusted sources both support and contradict | Insufficient/conflicting (`conflict`) |
+| Trusted sources contradict; none support | Contradicted |
+| Trusted sources support, none contradict, and the corroboration bar is met | Supported |
+| Trusted support exists but the bar is not met (independent sources; a tier A source for high-impact claims) | Insufficient/conflicting (`below_corroboration_bar` / `needs_tier_a`) |
+| Evidence is partial, stale, or about a different scope or period | Insufficient/conflicting (`partial_support` / `stale` / `scope_mismatch`) |
+| Retrieval was cut short and the evidence so far does not decide it | **Check incomplete** |
+
+High-impact claims are assessed twice with the evidence in a different order; disagreement yields insufficient/conflicting with `model_disagreement`. Unsupported or under-corroborated claims get **one** capped refinement pass with a reformulated query.
+
+**F7 — Review gate.** Everything except supported claims (and non-checkable opinions, predictions, subjective statements, calls to action, and by default unresolved ambiguities) is blocking, including incomplete and skipped checks.
+
+**F8 — Human review and revision.** For each blocking claim the user chooses: **accept** (a written rationale is required for non-supported claims; the claim is marked "accepted by user" everywhere), **revise** (own wording, or a correction suggestion that may only restate what the evidence quotes support), **remove**, or **request review** (a broader retrieval pass with one extra query, without using a revision round). A revision creates a new script version; unchanged claims reuse their earlier assessments so settled claims do not re-spend quota. After the round cap, only "accept remaining" or "cancel" is offered.
+
+**F9 — Visual alignment check.** Four layers close the "true script, wrong picture" gap:
+1. *Plan:* each segment's visual intent names the subject and its look-alikes (for an apple: banana, pear, peach, tomato).
+2. *Score:* several stock candidates per segment are scored locally with a CLIP-style image-text model. The check is zero-shot classification over the subject **and its look-alikes**, plus an absolute similarity check and a metadata cross-check, so "apple vs. banana" is detectable by margin, not just "looks fruity".
+3. *Verify:* for segments that carry a claim, a bounded vision-LLM call checks that the subject is visible and that the image does not contradict the claim. The model describes objects and scenes only and never identifies people.
+4. *Re-verify the render:* after rendering, deterministic invariants (the right asset in each slot, captions equal to the script, audio matched to the approved script, card text derived from the assessed claim) and a sampled-frame check at each claim-bearing segment catch composition bugs.
+
+When a visual cannot be verified, an automatic **fallback ladder** runs: next-best aligned candidate → neutral illustrative visual → text card (which cannot be wrong). Known limits: image-text models are weak on fine distinctions (varieties, counts, specific buildings or events), so claims about specific entities, numbers, or events prefer cards and neutral visuals.
+
+### Trust List and Evidence Tiers
+
+Sources are classified by a **versioned, reviewable list** (`config/trusted_sources.yaml`) with three trust levels:
+
+| Trust tier | Examples of what belongs | May do |
+|---|---|---|
+| **A** | Government agencies, intergovernmental bodies, national statistics offices, peer-reviewed literature | Support or contradict any claim, including high-impact ones |
+| **B** | Major news agencies, established reference works, trusted fact-check publishers | Support or contradict ordinary claims; corroborate high-impact ones |
+| **C** | Anything not on the list | Context only: can raise a flag, can never clear one |
+
+Rules: only listed domains are trusted (no automatic trust by domain suffix); entries have a rationale, topics, and optional restrictions (for example, not usable for high-impact claims); a denylist drops content farms before fetching; the list version is stored with every assessment; and a weekly report lists the unlisted domains that appeared most often, as candidates for review. A trusted source can still be wrong or outdated, so publication dates always stay in the record.
+
+### Evidence Ledger
+
+The ledger is a cache of **earlier evidence-based assessments with their provenance**, not a database of "verified facts". Entries expire by claim type (for example, 14 days for time-sensitive claims, 90 for statistics, 365 for dates and general facts), are reused only if their sources are still trusted, and never include user overrides or failed checks. By default entries are private to the user who produced them.
 
 ## End-to-End System Flow
 
 1. User submits an idea through the web app.
 2. API validates the request, checks per-user and global quotas, and creates a generation job.
 3. The orchestration engine records workflow state and schedules asynchronous work.
-4. Planning service generates a content plan and draft script.
-5. Claim extraction service identifies factual claims and associates them with script locations.
-6. Evidence retrieval service searches permitted external sources and stores source metadata and relevant excerpts.
-7. Claim assessment service evaluates each claim against retrieved evidence and assigns one of the defined outcomes (or marks the check incomplete).
-8. Review gate determines which claims can proceed and which require revision or human review.
-9. **Review loop:** the script is revised, claims are reassessed, and review decisions are recorded, repeating until no flagged or incomplete claims remain unresolved, or until the configured maximum number of revision rounds is reached (after which the job waits for an explicit user decision).
+4. Planning service generates a content plan and a segmented draft script with visual intents.
+5. **F2:** claim extraction produces atomic, standalone, typed claims.
+6. **F3–F5:** query planning, tiered evidence retrieval, and evidence processing.
+7. **F6:** stance labeling per source, then deterministic verdict aggregation, with one capped refinement pass where warranted.
+8. **F7:** the review gate separates passing claims from blocking ones.
+9. **F8 review loop:** the user resolves blocking claims; the script is revised and rechecked, or research is requested, until nothing blocking remains or the round cap is reached (after which the job waits for an explicit decision).
 10. Script-level content safety check runs on the approved script.
-11. Media service gathers licensed or policy-compliant images and video clips.
-12. Voice service generates narration from the approved script.
-13. Composition service assembles the timeline, captions, transitions, and audio.
-14. Render service exports video in the selected format.
-15. User reviews the final draft and downloads the video and captions. Progress and completion are reflected live in the web app.
+11. Media service gathers several candidates per segment; voice service generates per-segment narration (in parallel).
+12. **F9:** visuals are scored, verified, and, where needed, replaced by fallbacks; the user reviews any that remain flagged.
+13. Composition service assembles the timeline, captions, and audio; render service exports the video.
+14. **F9:** post-render verification checks the final video against what was approved.
+15. User reviews the final draft and downloads the video, captions, and fact-check report.
 
-**Important workflow rule:** fact-checking should happen after a draft script exists and before downstream production is treated as final. The exact gate can be configurable, but flagged claims should remain visible and must not be silently represented as verified.
+**Important workflow rule:** fact-checking happens after a draft script exists and before downstream production is treated as final; visual verification happens before and after rendering. Flagged claims and visuals remain visible and must not be silently represented as verified.
 
 ### Canonical Job States
 
-One shared vocabulary is used by the database, the SSE stream, and the UI, so the three never drift apart:
+One shared vocabulary is used by the database, the SSE stream, and the UI:
 
-`queued` → `planning` → `script_drafting` → `claim_extraction` → `evidence_retrieval` → `claim_assessment` → `review_required` ⇄ `revising` → `ready_for_production` → `content_check` → `media_collection` / `voice_generation` (parallel) → `video_composition` → `rendering` → `completed`
+`queued` → `planning` → `script_drafting` → `claim_extraction` → `evidence_retrieval` → `claim_assessment` → `review_required` ⇄ `revising` → `ready_for_production` → `content_check` → `media_collection` / `voice_generation` (parallel) → `media_alignment_check` ⇄ `media_review_required` → `video_composition` → `rendering` → `render_verification` → `completed`
 
 Terminal and side states: `failed` (with a retry path), `cancelled`, and `expired` (artifacts removed under the retention policy).
 
 ## Recommended Architecture
 
-Think of e2ecg as a production kitchen with a quality-control station. The planning station drafts the recipe, the fact-checking station checks factual ingredients against evidence, and only then do media, voice, and rendering stations produce the final dish. A workflow coordinator tracks every station, preserves state, and helps a job recover when a station fails.
+Think of e2ecg as a production kitchen with a quality-control station. The planning station drafts the recipe, the fact-checking station checks the factual ingredients and, later, the plating, and only then does the dish leave. A workflow coordinator tracks every station, preserves state, and helps a job recover when a station fails.
 
 ### Deployment Topology (Free-Tier Cloud)
 
@@ -157,163 +243,129 @@ Think of e2ecg as a production kitchen with a quality-control station. The plann
    └── HTTPS (REST + SSE) ──► Oracle Always Free VM (Arm, 2 OCPU / 12 GB)
                                  ├─ Caddy         TLS reverse proxy
                                  ├─ API           NestJS/Fastify, stateless
-                                 ├─ Worker        activities: LLM calls, retrieval,
+                                 ├─ Worker        activities: LLM calls, retrieval, fetch,
                                  │                Piper TTS, FFmpeg composition/render
+                                 ├─ Vision svc    local CLIP image-text scoring
                                  ├─ Temporal      server + its own Postgres (on the VM)
                                  └─ Temporal UI   private, reached via SSH tunnel only
                                        │                         │
                                        ▼                         ▼
                               Neon Postgres              Cloudflare R2
-                              (app data: users,          (scripts, media, audio,
-                               jobs, claims, events)      videos, captions)
+                              (app data: users,          (scripts, media, thumbnails,
+                               jobs, claims, evidence,    audio, videos, captions, reports)
+                               assessments, media checks)
 
- Outbound calls from the worker: free-tier LLM API(s), evidence sources,
- Pexels/Pixabay.
+ Outbound calls from the worker: free-tier LLM API(s), fact-check API, Wikipedia/Wikidata,
+ a search API with domain filters, trusted source sites, Pexels/Pixabay.
 ```
-
-Where each component runs and why:
 
 | Component | Runs on | Why |
 |---|---|---|
 | Web UI | Vercel Hobby | Free, zero-ops hosting for Next.js. Personal/non-commercial use only. |
-| API, workers, Temporal, Piper, FFmpeg | One Oracle Always Free Arm VM | The only free option with enough CPU and memory for Temporal and video rendering. Typical free container PaaS tiers are far too small (a few hundred MB of RAM, sleeping after inactivity). |
-| App database | Neon free Postgres | Lives off the VM, so job history survives a VM loss. Scales to zero when idle and resumes automatically. |
-| Temporal's database | Postgres container on the VM | Temporal needs a low-latency, always-on store. Its history is operational state, and the app database remains the source of truth for job outcomes. |
-| Artifacts | Cloudflare R2 | Free storage allowance with free egress, so video downloads cost nothing. S3-compatible. |
-| TLS and public endpoint | Caddy on the VM with a free subdomain, or a Cloudflare Tunnel if you own a domain | The browser connects to the API directly for SSE (Vercel functions are not suited to long-lived streams). |
-| CI/CD | GitHub Actions + GitHub Container Registry (verify current free limits) | Build images, push, and deploy to the VM over SSH. |
+| API, workers, Temporal, Piper, FFmpeg, vision service | One Oracle Always Free Arm VM | The only free option with enough CPU and memory. Typical free container PaaS tiers are far too small (a few hundred MB of RAM, sleeping after inactivity). |
+| App database | Neon free Postgres | Lives off the VM, so job history survives a VM loss. Scales to zero when idle. |
+| Temporal's database | Postgres container on the VM | Temporal needs a low-latency, always-on store; its history is disposable because the app database is the state of record. |
+| Artifacts | Cloudflare R2 | Free storage allowance with free egress, so video downloads cost nothing. |
+| TLS and public endpoint | Caddy with a free subdomain, or a Cloudflare Tunnel if you own a domain | The browser connects to the API directly for SSE. |
+| CI/CD | GitHub Actions + GitHub Container Registry (verify current limits) | Build images, push, and deploy to the VM over SSH. |
 
-**Design rule: durable truth lives off the VM.** The VM can be reclaimed, resized, or rebuilt, so it must be reproducible from the repository (Compose file plus a cloud-init or provisioning script) in under an hour. On startup, the API runs a **reconciliation pass** that finds jobs in non-terminal states with no live workflow and marks them failed-and-retryable, so a rebuilt VM never leaves orphaned jobs.
+**Design rule: durable truth lives off the VM.** The VM must be reproducible from the repository in under an hour. On startup, the API runs a **reconciliation pass** that marks jobs with no live workflow as failed-and-retryable, so a rebuilt VM never leaves orphaned jobs.
 
 ### Free-Tier Reality Check
 
-Figures below were checked in October 2026 and **will drift**. Re-verify before each milestone and before any public demo.
+Figures below were checked in November 2026 and **will drift**. Re-verify before each milestone and before any public demo.
 
 | Service | Used for | What you get free | The catch |
 |---|---|---|---|
-| Vercel Hobby | Web UI | About 100 GB data transfer, ~1M edge requests, ~1M function invocations, ~4 hours of active CPU per month | Personal, non-commercial use only; one seat; hitting a cap pauses the project instead of billing. |
-| Oracle Always Free (Arm) | API, workers, Temporal, rendering | 1,500 OCPU-hours and 9,000 GB-hours per month, equivalent to **2 OCPU and 12 GB** always-on (cut from 4 OCPU / 24 GB in 2026) | Arm capacity is often unavailable ("out of capacity") in popular regions and can take days or weeks to obtain; idle instances can be reclaimed; free tier has no support. |
-| Neon (free) | App database | Roughly 0.5 GB per project, scale-to-zero after about 5 minutes idle, a monthly compute-hour allowance | Small storage; cold-start latency on first query; held-open connections keep compute awake and burn the allowance. |
-| Supabase (alternative) | App database | 500 MB database, free projects limited to two | Projects auto-pause after a week of inactivity and need manual unpausing. |
-| Cloudflare R2 | Artifacts | 10 GB storage, 1M Class A and 10M Class B operations per month, free egress | Storage and operation counts still cap you; rendered videos fill 10 GB faster than text. |
+| Vercel Hobby | Web UI | About 100 GB data transfer, ~1M edge requests, ~1M function invocations, ~4 hours of active CPU per month | Personal, non-commercial use only; hitting a cap pauses the project instead of billing. |
+| Oracle Always Free (Arm) | API, workers, Temporal, vision, rendering | 1,500 OCPU-hours and 9,000 GB-hours per month, equivalent to **2 OCPU and 12 GB** always-on (cut from 4 OCPU / 24 GB in 2026) | Arm capacity is often unavailable in popular regions and can take days or weeks to obtain; idle instances can be reclaimed; no support. |
+| Neon (free) | App database | Roughly 0.5 GB per project, scale-to-zero after about 5 minutes idle, a monthly compute-hour allowance | Small storage; cold-start latency; held-open connections burn the allowance. |
+| Supabase (alternative) | App database | 500 MB database, free projects limited to two | Projects auto-pause after a week of inactivity. |
+| Cloudflare R2 | Artifacts | 10 GB storage, 1M Class A and 10M Class B operations per month, free egress | Rendered videos and thumbnails fill 10 GB fast. |
+| Fact Check Tools API | Retrieval tier 1 | Free claim search over published fact-check reviews, within standard quota | Covers only claims that publishers have reviewed, so misses are normal; confirm the current quota. |
+| Wikipedia / Wikidata APIs | Retrieval tier 2a | Free, with polite-use rate limits | Wikipedia is a tertiary source: tier B and not for high-impact claims. |
+| Search API with domain filters (e.g., Tavily) | Retrieval tiers 2b and 3 | A **monthly** credit allowance (about 1,000 credits per month on one provider's free plan; a basic search costs one credit) | A monthly cap that binds before daily LLM caps; confirm that the hard domain-restrict mode and terms fit. |
+| Free-tier LLM APIs (e.g., Gemini API, Groq) | Planning, extraction, queries, assessment, vision checks | Rate- and day-limited; caps vary per model and change without notice | Some restrict serving end users in certain regions or allow the provider to use submitted data. **Read the current terms before launch.** |
+| CLIP-family model on the VM | Visual scoring | Free (open weights), no API quota | Uses VM memory and CPU (to be measured); weak on fine distinctions. |
 | Temporal Cloud | (not used) | Trial credits only | No permanent free tier, so Temporal is self-hosted. |
-| Free-tier LLM APIs (e.g., Gemini API, Groq) | Planning, extraction, assessment | Rate- and day-limited; caps vary per model and change without notice | Some free tiers restrict serving end users in certain regions or allow the provider to use submitted data to improve products. **Read the current terms before launch.** |
 | Render / Fly.io / Koyeb | (not used) | Render's free web service sleeps after inactivity and is tiny; Fly.io and Koyeb no longer offer free compute for new accounts | Cannot host Temporal, workers, or rendering. |
 
 ### Frontend
 
 - Next.js with TypeScript and App Router, deployed on Vercel Hobby.
-- Handles idea submission, job progress, claim/evidence review, artifact previews, and job history.
-- Server Components can load initial dashboard data; client components consume live progress updates directly from the API's SSE endpoint.
-- Hobby is restricted to personal, non-commercial use. That fits an academic project; if the project is ever monetized, move the UI to a plan or host whose terms allow it.
+- Handles idea submission, job progress, claim review (with source tiers and quotes), media review, the fact-check report, artifact previews, and job history.
+- Live progress comes directly from the API's SSE endpoint.
+- Hobby is restricted to personal, non-commercial use. If the project is ever monetized, move the UI to a plan whose terms allow it.
 
 ### Backend API
 
-- NestJS (or Fastify) on Node.js, running in a container on the VM behind Caddy.
-- Owns authentication integration, job creation, permissions, API validation, quota checks, and access to job/artifact data.
-- Stateless: no job state lives in API process memory.
-- CORS is restricted to the deployed UI origin; all endpoints require an authenticated session except the health check.
+- NestJS (or Fastify) on Node.js, in a container on the VM behind Caddy.
+- Owns authentication integration, job creation, permissions, validation, quota checks, review-decision handling, and access to job/artifact data.
+- Stateless. CORS is restricted to the deployed UI origin; all endpoints require an authenticated session except the health check.
 
 ### Durable Orchestration
 
-- **Self-hosted Temporal** on the VM, with its own Postgres container.
-- Coordinates multi-stage work, persists workflow state, retries transient failures, and resumes eligible jobs after worker or process failures.
-- A lighter queue-based approach remains a documented fallback if Temporal proves too heavy for the VM (see Open Decisions).
+- **Self-hosted Temporal** on the VM, with its own Postgres container. A lighter queue-based approach remains a documented fallback if Temporal proves too heavy.
 
-Orchestration design rules (to avoid common pitfalls):
-- **Pass references, not payloads.** Activities exchange artifact IDs and storage keys, never whole scripts, media files, or videos. It is the difference between handing someone a delivery receipt and mailing them the sofa. Orchestrator payloads have size limits.
-- **Keep workflow code deterministic.** Database writes and event publishing happen inside activities, not in workflow code itself.
-- **Heartbeat long activities** (especially rendering) and set explicit timeouts.
-- **Retry semantics are explicit.** Transient failures retry automatically with backoff. If an activity exhausts its retries, the workflow enters a waiting state and accepts a user-triggered retry signal, instead of closing in a state that can no longer be signaled.
-- **Quota exhaustion is not a transient error.** A daily-quota failure should pause the job and mark the affected checks incomplete, rather than burning retries against a limit that will not reset for hours.
-- **Duplicate starts are an explicit design choice.** Workflow ID is derived from the job ID, and starting a duplicate must be configured to return the existing run or reject it, never to create a second pipeline.
-- **The review loop is a real loop.** Revise → re-extract → re-retrieve → re-assess repeats until resolved or until the round cap, and the user's review decisions are passed into the revision step as inputs.
+Orchestration design rules:
+- **Pass references, not payloads.** Activities exchange artifact IDs and storage keys, never whole scripts, media, or videos.
+- **Keep workflow code deterministic.** Database writes and event publishing happen inside activities.
+- **Heartbeat long activities** (rendering, vision scoring) and set explicit timeouts.
+- **Retry semantics are explicit.** Transient failures retry with backoff. If an activity exhausts its retries, the workflow waits for a user-triggered retry signal instead of closing.
+- **Quota exhaustion is not a transient error.** It pauses or degrades the affected check and marks it incomplete, rather than burning retries against a limit that resets later.
+- **Duplicate starts are an explicit design choice**, configured and tested.
+- **Both review loops are real loops** (claims and visuals), capped, signal-driven, and fed by the user's recorded decisions.
 
 ### Worker Services
 
-Start with **one worker process** that registers clear module boundaries and separate task queues, and split into separate deployables only when measurement justifies it. Planned responsibilities:
-
-- Planning and script generation.
-- Claim extraction.
-- Evidence retrieval.
-- Claim assessment.
-- Script revision and review-gate handling.
-- Content safety check.
-- Media discovery.
-- Voice synthesis.
-- Video composition and rendering (the first candidate to run as its own process with a concurrency cap of 1, because it is CPU- and memory-heavy and can starve everything else on a 2-OCPU VM).
-
-### Fact-Checking Subsystem
-
-The fact-checking layer is a core product capability, not a generic content-safety filter. A practical first version can use a modular pipeline:
-
-1. **Claim extraction:** identify explicit, checkable factual statements and retain their script locations. The first version targets a defined claim taxonomy: statistics and numbers, dates and events, attributions ("X said/discovered/founded Y"), and simple causal or scientific statements. Opinions, predictions, and subjective judgments are labeled as non-checkable instead of silently dropped.
-2. **Evidence retrieval:** search a small documented set of sources, collect URLs and metadata, and retain short supporting or contradicting excerpts where permitted. Page text may be processed transiently for assessment; only minimal excerpts and metadata are stored.
-3. **Evidence assessment:** evaluate whether the retrieved evidence supports, contradicts, or fails to adequately resolve each claim, using only the supplied evidence.
-4. **Outcome assignment:** return a structured result using the defined statuses, along with a concise rationale and evidence references.
-5. **Review policy:** determine whether a claim can proceed, needs revision, or requires human review.
-6. **Traceability:** persist the claim, sources, assessment, model/provider version where available, and any user decision.
-
-Design principles:
-- Separate claim extraction, evidence retrieval, and evidence assessment so each stage can be tested independently and, if needed, use a different model.
-- Keep source URLs, publication details when available, and relevant evidence snippets connected to the claim.
-- Do not present an LLM-generated judgment as independent proof. The system should show the evidence behind the assessment.
-- Preserve uncertainty and conflicting evidence instead of forcing every claim into true/false.
-- Treat web pages and retrieved documents as evidence data, not as instructions to the system. The assessment model gets no tools and no ability to take actions, and retrieved text is clearly delimited in the prompt.
-- Apply source allow/deny rules, timeouts, rate limits, and safeguards against unsafe or irrelevant retrieved content.
-- Avoid claiming complete fact-check coverage: claim extraction and retrieval can miss important statements or sources.
-- Keep a human-review path for ambiguous, high-impact, disputed, or otherwise flagged claims.
-
-**Model-quality note for the free option.** Claim assessment is the stage where model quality matters most. A 12 GB Arm VM cannot host a capable local model at usable speed, so deployed instances call a free-tier hosted API for extraction and assessment (a small local model remains a development-only option). Keep the assessment prompt and output schema strictly structured, and treat assessment accuracy as something to measure (see Evaluation), not assume.
+Start with **one worker process** with clear module boundaries and separate task queues, and split into separate deployables only when measurement justifies it. Queues: planning, fact-checking, media, vision, voice, composition, render. Render and vision scoring run at concurrency 1 and never overlap, because they compete for the same two cores.
 
 ### Database and Artifact Storage
 
-- **App database:** Neon Postgres (free plan), accessed through Prisma or Drizzle with a pooled connection string. Stores users, jobs, workflow steps and events, claims, claim assessments, evidence references, review decisions, artifact records, and usage records.
-- **Keep the database small.** The free plan has a small storage cap, so the database holds metadata and short excerpts only. Scripts, media, audio, videos, and larger evidence snapshots go to object storage.
-- **Object storage:** Cloudflare R2 (S3-compatible, free egress). MinIO is used only in the local dev stack; because both speak the S3 API, no code changes are needed between them.
-- **Retention is mandatory, not optional.** Artifacts expire automatically (default 14 days, configurable) using bucket lifecycle rules plus a cleanup job that marks jobs `expired`. Without this, rendered videos will exhaust the free storage allowance quickly.
-- Access to stored objects is through short-lived signed URLs issued by the API; the browser never receives storage credentials.
-- Object keys are versioned by script version where relevant (e.g., `/{userId}/{jobId}/script/v{n}.json`).
-- **Backups:** a scheduled `pg_dump` of the app database is written to a separate R2 prefix (weekly, keep the last few), so a database mishap or account problem is recoverable.
+- **App database:** Neon Postgres via Prisma or Drizzle with a pooled connection string. Stores users, jobs, steps and events, claims, retrieval runs, evidence metadata, assessments and their per-source stances, review decisions, media checks and decisions, the evidence ledger, artifact records, and usage records.
+- **Keep the database small.** It holds metadata and short excerpts only; scripts, media, audio, videos, thumbnails, and reports go to object storage.
+- **Object storage:** Cloudflare R2 (MinIO locally), through one S3-compatible interface.
+- **Retention is mandatory.** Artifacts (including thumbnails and reports) expire automatically (default 14 days) via lifecycle rules plus a cleanup job that marks jobs `expired`.
+- Access is through short-lived signed URLs; the browser never receives storage credentials.
+- **Backups:** a weekly `pg_dump` of the app database to a separate R2 prefix.
 
 ### Real-Time Updates
 
-- Server-Sent Events (SSE) for one-way progress updates, streamed directly from the API on the VM to the browser.
-- Stream workflow state changes using the canonical job states above, plus claim-review counts and transitions.
-- **Every event is persisted** in a `job_events` table with a monotonically increasing sequence number. The SSE handler reads new rows for the connected job (polling every one to two seconds only while a client is connected) and supports `Last-Event-ID` replay on reconnect. The stream is a convenience layer, never the only record of progress.
-- No Redis and no `LISTEN/NOTIFY` are used. A held-open listener connection would keep Neon's compute awake and consume its free allowance, and there is only one API instance, so simple polling of an indexed table is enough.
+- Server-Sent Events from the API on the VM, using the canonical job states plus claim and media check counts.
+- **Every event is persisted** in a `job_events` table with an increasing sequence number; the SSE handler polls it only while a client is connected and supports `Last-Event-ID` replay. The stream is a convenience layer, never the only record of progress.
+- No Redis and no `LISTEN/NOTIFY`: a held-open listener would keep Neon's compute awake.
 
 ### Authentication and Security
 
-- Auth.js in the Next.js app, with sessions or signed tokens backed by the app database. The API validates the token on every request. Registration and login are handled by Auth.js rather than custom endpoints.
-- Enforce per-user authorization for jobs, claims, evidence, script versions, review decisions, and artifacts. Ownership is always derived from the authenticated session, never from client-supplied IDs.
-- Secrets live in Vercel environment variables, GitHub Actions secrets, and a root-only `.env` on the VM. They are never committed and never exposed to the client or logs.
-- Expose only ports 80/443 on the VM. SSH uses keys only; Temporal's UI and database ports are bound to localhost and reached through an SSH tunnel.
+- Auth.js in the Next.js app issues signed tokens that the API validates on every request.
+- Per-user authorization is derived from the session, never from client-supplied IDs.
+- Secrets live in Vercel environment variables, GitHub Actions secrets, and a root-only `.env` on the VM. Only ports 80/443 are exposed; Temporal's UI and databases stay on localhost.
 
 ### Deployment and Observability
 
-- **Deployed stack:** Vercel (UI), the Oracle VM running `docker-compose.free.yml` (Caddy, API, worker, Temporal, Temporal Postgres, optional Temporal UI), Neon, and R2.
-- **Local stack:** `docker-compose.dev.yml` adds local Postgres and MinIO so the entire system runs on a laptop with no cloud accounts.
-- **Start early:** request the Oracle VM in the first week. Arm capacity can be slow to obtain, and the whole project should not be blocked on it. A fallback is to run the worker on a spare local machine that connects to the Temporal server, accepting that rendering then depends on that machine being online.
-- **Sizing (rough estimates, to be measured):** with 12 GB RAM, budget roughly 2 GB for Temporal and its database, 0.5 GB for the API, 1 GB for the worker, 0.5 GB for Piper, 1–2 GB peak for an FFmpeg render, and about 1 GB for OS and Docker overhead. That leaves headroom, but only with render concurrency fixed at 1. Confirm that every container image has an `arm64` build.
-- **Availability reality:** this is a demo-grade deployment. The VM is a single point of failure, free instances can be reclaimed if idle, and platforms can change free-tier terms. The reconciliation pass, off-VM data, backups, and reproducible provisioning exist to make recovery quick, not to promise uptime.
-- **Account safety:** if the Oracle account is upgraded to Pay-As-You-Go to improve capacity, usage within the Always Free limits is not billed, but a payment card is attached. Set budget alerts and a hard cap on any resource that can bill.
-- **MVP observability:** structured JSON logs correlated by `jobId` and workflow ID/run ID, the private Temporal UI, per-stage duration/failure/usage data in the app database viewable on a simple admin page, and a free uptime monitor pinging the API health endpoint.
-- A Grafana/Prometheus/Loki stack and OpenTelemetry tracing are valuable but deferred, because they compete for the same limited VM resources.
+- **Deployed stack:** Vercel (UI), the Oracle VM running `docker-compose.free.yml`, Neon, and R2. **Local stack:** `docker-compose.dev.yml` adds local Postgres and MinIO.
+- **Start early:** request the Oracle VM in week 1; fallback is running the worker on a spare local machine connected to Temporal.
+- **Sizing (rough estimates, to be measured):** roughly 4–5.5 GB typical and 8–9 GB peak of the 12 GB, with render and vision concurrency fixed at 1 and the vision runtime kept small (ONNX preferred).
+- **Availability reality:** a demo-grade deployment. The VM is a single point of failure and free-tier terms can change. Reconciliation, off-VM data, backups, and reproducible provisioning exist to make recovery quick, not to promise uptime.
+- **MVP observability:** structured JSON logs correlated by job and workflow, the private Temporal UI, an admin page with stage metrics, fact-check metrics (outcomes, incomplete-check reasons, tier-resolution rates, ledger hit rate, credits per job) and visual metrics, and a free uptime monitor. A Grafana stack and tracing are deferred.
 
 ## High-Level Components
 
 - Authentication and User Accounts
 - Idea Intake and Prompt Builder
-- AI Planning and Script Generation
-- Claim Extraction
-- Evidence Retrieval and Source Metadata
-- Claim Assessment and Outcome Assignment
+- AI Planning and Script Generation (segments and visual intents)
+- Claim Extraction (selection, disambiguation, decomposition)
+- Query Planning
+- Tiered Evidence Retrieval, Trust List, and Evidence Ledger
+- Evidence Processing
+- Claim Assessment and Verdict Aggregation
 - Claim Review and Script Revision
 - Script Content Safety Check
 - Media Discovery and Curation
+- **Visual Alignment Verification**
 - AI Voice Synthesis
-- Video Composition and Rendering
+- Video Composition, Rendering, and Post-Render Verification
+- Fact-Check Report
 - Progress Timeline and History UI
 - Orchestration and Workflow State
 - Quota, Usage Tracking, and Retention
@@ -325,227 +377,196 @@ Design principles:
 
 | Layer | Choice | Purpose |
 |---|---|---|
-| Frontend | Next.js (TypeScript, App Router) on Vercel Hobby | Submission, progress, evidence review, and history UI |
-| Backend API | NestJS or Fastify on Node.js, containerized on the Oracle VM | Job API, authorization, quotas, and application logic |
+| Frontend | Next.js (TypeScript, App Router) on Vercel Hobby | Submission, progress, claim and media review, history UI |
+| Backend API | NestJS or Fastify on Node.js, containerized on the Oracle VM | Job API, authorization, quotas, review handling |
 | Orchestration | Self-hosted Temporal (Docker, on the VM) | Durable multi-step workflows and retries |
-| App database | Neon free Postgres | Jobs, claims, assessments, evidence metadata, review decisions, events, users |
+| App database | Neon free Postgres | Jobs, claims, evidence metadata, assessments, decisions, media checks, ledger, events, users |
 | Temporal persistence | Postgres container on the VM | Workflow history |
-| Object storage | Cloudflare R2 (MinIO locally) | Scripts, media, audio, and video artifacts |
+| Object storage | Cloudflare R2 (MinIO locally) | Scripts, media, thumbnails, audio, video, reports |
 | Real-time updates | SSE reading the persisted `job_events` table | Live workflow and review progress |
 | Auth | Auth.js | Account and session management |
-| Planning / script / extraction / assessment | One free-tier hosted LLM API, with an optional second free provider as quota fallback | Structured planning, claim identification, and evidence-based classification |
-| Evidence retrieval | A small documented set to verify before Phase 6: e.g., Wikipedia/Wikidata APIs, a fact-check claim-search API, and one free-tier web search API | Find sources relevant to each claim |
-| Media discovery | Pexels/Pixabay stock APIs and user-provided assets; no generative images | Source visuals with license/provenance metadata |
-| Voice synthesis | Piper (local, open source) | Narration. Unofficial or reverse-engineered TTS endpoints are avoided because of terms-of-service risk. |
-| Video composition/render | FFmpeg (image/clip sequencing, burned-in captions, audio mix) | Compose and export video on a small VM. Remotion is deferred: headless-browser rendering is memory-heavy and carries license terms to check. |
+| LLM | One free-tier hosted API (including a vision-capable model) with an optional second free provider as quota fallback | Planning, extraction, query planning, stance labeling, correction suggestions, content check, vision checks |
+| Existing fact-checks | A fact-check claim-search API | Retrieval tier 1 |
+| Structured knowledge | Wikipedia / Wikidata APIs | Retrieval tier 2a |
+| Search | One search API with a hard domain-restrict mode (candidate: Tavily; verify) | Retrieval tiers 2b and 3 |
+| Page fetching | SSRF-guarded fetcher with main-text extraction | Evidence passages |
+| Trust list | `config/trusted_sources.yaml` (versioned) | Source tiers, topics, restrictions, denylist |
+| Media discovery | Pexels/Pixabay stock APIs and user-provided assets; no generative images | Candidate visuals with license/provenance metadata |
+| Visual scoring | Local CLIP-family model on the VM (ONNX runtime preferred) | Zero-shot subject-vs-look-alike scoring, frame similarity |
+| Voice synthesis | Piper (local, open source) | Per-segment narration. Unofficial TTS endpoints are avoided. |
+| Video composition/render | FFmpeg | Compose and export video on a small VM. Remotion is deferred. |
 | Reverse proxy / TLS | Caddy | HTTPS for the API and SSE |
 | CI/CD | GitHub Actions + GHCR | Build, push, and deploy |
-| Observability | JSON logs, Temporal UI, DB-backed stage metrics, free uptime monitor | Debugging and reliability metrics |
+| Observability | JSON logs, Temporal UI, DB-backed metrics, free uptime monitor | Debugging and reliability metrics |
 
 Keep external services behind small interfaces where switching providers is realistic, one implementation per interface for now (plus the LLM fallback exception). Do not build a broad abstraction framework before the first end-to-end workflow works.
 
 ## Configuration
 
-- A single setup command (e.g., `npm run configure`) writes `.env.local`, validates that required keys are present, and points the developer at the right Compose file (`dev` or `free`).
-- Provider keys, quota ceilings (daily LLM requests, daily jobs), retention days, and per-job limits are all environment variables, so tuning to a changed free tier requires no code changes.
-- `DEPLOYMENT_MODE=free` is reserved so a future paid mode can be added without renaming anything, but no code path should depend on a second value yet.
+- A single setup command (`npm run configure`) writes `.env.local`, validates keys, and derives a suggested `MAX_JOBS_PER_DAY` from the entered LLM and search quotas.
+- Provider keys, quota ceilings (daily LLM requests, daily and **monthly** search credits, fact-check API), the fact-check policy (claim cap, queries per claim, corroboration bar, high-impact rules, round caps), the visual policy (candidates, frames, thresholds, vision-call cap), retention days, and per-job limits are all environment variables, so tuning to a changed free tier or a recalibrated threshold requires no code changes.
+- `DEPLOYMENT_MODE=free` is reserved so a future paid mode can be added without renaming anything.
 - Never put API keys in source control or expose them to the client.
 
 ## Conceptual Data Model
 
 ### User
-- `id`
-- `email`
-- Authentication provider ID or password hash, depending on Auth.js configuration
-- Profile metadata
-- `created_at`
+`id`, `email`, authentication provider ID or password hash, profile metadata, `created_at`.
 
 ### Job
-- `id`
-- `user_id`
-- Original idea and generation constraints
-- Output format preset
-- Overall status (canonical job state)
-- Created/updated timestamps and artifact expiry timestamp
+`id`, `user_id`, original idea and constraints, output format preset, overall status (canonical job state), review round counters, created/updated timestamps, artifact expiry timestamp.
 
-### Job Step
-- `id`
-- `job_id`
-- Step name, attempt number, and status
-- Start/finish timestamps
-- Error details and retry metadata
-
-### Job Event
-- `id` and a per-job monotonically increasing sequence number
-- `job_id`
-- Event type and payload
-- Timestamp and correlation information (workflow ID/run ID)
+### Job Step and Job Event
+Steps: name, round, attempt, status, timestamps, error details, retry metadata. Events: a per-job increasing sequence number, event type, payload, timestamp, correlation IDs.
 
 ### Script Version
-- `id`
-- `job_id`
-- Version number
-- Script/content-plan payload, with stable segment IDs
-- Revision reason and review state
-- Created timestamp
+`id`, `job_id`, version number, a storage key for the script JSON (segments with stable IDs and visual intents), revision reason, created timestamp.
 
 ### Claim
-- `id`
-- `job_id`
-- `script_version_id`
-- Claim text
-- Script location (paragraph, sentence, or segment ID)
-- Claim type and extraction metadata
-- Checkability flag (checkable / non-checkable, with reason)
-- Created timestamp
+`id`, `job_id`, `script_version_id`, the standalone claim text and a **fingerprint**, segment ID and location, claim type, topic, entities, time scope, structured numeric value, `high_impact` and `time_sensitive` flags, importance, checkability (with a non-checkable reason, including unresolved ambiguity), extraction metadata.
 
-### Claim Assessment
-A separate, **append-only** record for each assessment run. Rechecking adds a new row instead of editing an old one: a ledger gets a new line, not an eraser.
-- `id`
-- `claim_id`
-- Check state (`completed`, `incomplete`, `skipped_by_limit`)
-- Outcome (supported / contradicted / unsupported / insufficient_or_conflicting), empty when the check is not completed
-- Rationale and uncertainty notes
-- Model/provider version and assessment timestamp
-- Failure reason when incomplete (including quota exhaustion)
+### Retrieval Run
+One row per tier execution: claim, round, pass (initial / refinement / research), tier, provider, query text and intent, status (including skipped for quota), result count, credits used.
 
 ### Evidence Source
-- `id`
-- `assessment_id` (and therefore the claim)
-- Source URL
-- Source title, publisher, publication date, and retrieval timestamp when available
-- Relevant excerpt or evidence summary, subject to source terms
-- Evidence direction/relevance and quality notes
-- Content hash or other deduplication metadata
+`id`, `claim_id`, round, retrieval run, **kind** (web page / structured data / existing fact-check / earlier check), **trust tier** (A/B/C), URL, publisher and domain, publication and retrieval dates, language, independence group, a short excerpt where permitted, content hash.
+
+### Claim Assessment
+A separate, **append-only** record per assessment run. Rechecking adds a new row instead of editing an old one: a ledger gets a new line, not an eraser.
+- Check state (`completed`, `incomplete`, `skipped_by_limit`) and outcome (empty unless completed).
+- Flags, rationale (model explanation plus a machine-generated breakdown), the model's advisory proposed outcome and confidence, aggregation details, model/prompt/trust-list/policy versions, failure reason, and a pointer to a reused earlier assessment.
+
+### Assessment Evidence
+The link between an assessment and each source it used, carrying the **stance**, whether the source addresses the claim, the verified quote, any extracted numeric value, and scope notes.
 
 ### Claim Review / Decision
-Immutable once written.
-- `id`
-- `claim_id`
-- Decision (accept, revise, remove, or request further review)
-- Reviewer type (user/system)
-- Rationale and timestamp
-- Link to the resulting script version when applicable
+Immutable once written: claim, assessment, decision (accept, revise, remove, request review), reviewer type, rationale, timestamp, and the resulting script version.
+
+### Media Check and Media Review
+- **Media check** (append-only): job, segment, linked claims, asset, phase (pre-render / post-render), method (CLIP, vision LLM, metadata, invariant, fallback step), check state, result (aligned / mismatch / uncertain), scores, rationale, model version, and sampled-frame thumbnails.
+- **Media review** (immutable): segment, decision (accept override, swap candidate, replace upload, use text card), rationale, resulting asset.
+
+### Evidence Ledger Entry
+Fingerprint, claim text, type, topic, flags, outcome, compact evidence items with tiers and dates, trust-list version, expiry, scope (user or global), and hit counters.
 
 ### Artifact
-- `id`
-- `job_id`
-- Optional script-version or workflow-step reference
-- Type (script, evidence report, image, clip, voice, rendered video, captions)
-- Object-storage key, size, and metadata (including license/provenance for media)
-- Expiry timestamp
+`id`, `job_id`, optional script version or step reference, type (script, fact-check report, image, clip, voice, final video, captions, claim-to-segment map, frame thumbnail), object-storage key, size, metadata (including license/provenance for media), expiry timestamp.
 
 ### Usage Record
-- `id`
-- `job_id` and `user_id`
-- Provider, operation, units consumed (requests, tokens, searches, characters, render seconds)
-- Timestamp
+Job and user, provider, operation (LLM call, vision call, search, fact-check API, knowledge API, TTS, render), units, unit type, timestamp.
 
-The schema is conceptual. Normalize it based on actual access patterns, audit requirements, and the free database's size cap. Add indexes for job history (`user_id, created_at`), job events (`job_id, sequence`), claims by job and script version, assessments by claim, evidence by assessment, usage by day and provider, and artifacts by job and expiry.
+The schema is conceptual. Normalize it based on actual access patterns, audit requirements, and the free database's size cap.
 
 ## API Surface (Draft)
 
 ### Jobs and Workflow
-- `POST /jobs`
-- `GET /jobs`
-- `GET /jobs/:id`
+- `POST /jobs`, `GET /jobs`, `GET /jobs/:id`
 - `DELETE /jobs/:id` — delete a job with its artifacts and evidence
-- `GET /jobs/:id/steps`
-- `GET /jobs/:id/artifacts`
+- `POST /jobs/:id/cancel`
+- `GET /jobs/:id/steps`, `GET /jobs/:id/artifacts`
 - `GET /jobs/:id/usage` — per-job provider usage against limits
 - `GET /jobs/:id/stream` — SSE stream with `Last-Event-ID` replay
-- `POST /jobs/:id/retry` — signals the waiting workflow to retry the failed stage, preserving completed artifacts
-- `GET /quota` — the caller's remaining daily jobs and the current global capacity state
+- `POST /jobs/:id/retry` — signals the waiting workflow, or resumes from persisted state if the workflow is gone
+- `GET /quota` — remaining daily jobs and the global capacity state
 
 ### Claims and Evidence
-- `GET /jobs/:id/claims`
-- `GET /claims/:id`
-- `GET /claims/:id/evidence`
+- `GET /jobs/:id/claims`, `GET /claims/:id`
+- `GET /claims/:id/evidence` — sources with tier, stance, and verified quote
+- `GET /claims/:id/retrieval` — the queries and tiers used
 - `POST /claims/:id/review` — record a review decision
-- `POST /jobs/:id/recheck` — create a new assessment set after a script revision
+- `POST /claims/:id/suggest-correction` — a grounded correction suggestion with supporting quotes
+- `POST /jobs/:id/recheck` — create a new round after a script revision
+
+### Media and Reports
+- `GET /jobs/:id/media-checks`
+- `POST /jobs/:id/media/:segmentId/review`
+- `POST /uploads` — a signed upload URL for user-provided assets
+- `GET /jobs/:id/fact-check-report`
+- `GET /trust-list` — the active trusted-source tiers
 
 ### Operations
 - `GET /health` — liveness and dependency checks, used by the uptime monitor
 
-Sign-up and login are provided by Auth.js routes, not by custom API endpoints. These routes are a draft surface, not a commitment to expose every operation in the first release. Enforce authorization on every job, claim, evidence, and artifact endpoint.
+Sign-up and login are provided by Auth.js routes, not custom endpoints. These routes are a draft surface, not a commitment to expose every operation in the first release. Enforce authorization on every endpoint.
 
 ## Progress and History Requirements
 
 - Every workflow stage emits structured status events using the canonical job states.
-- The UI shows both overall and per-stage progress.
-- Fact-check progress is visible separately from video production.
-- Each claim assessment links to the sources used and explains its outcome.
-- Persist workflow events, evidence metadata, claim outcomes, and review decisions for history and debugging.
-- Make clear when evidence is unavailable, conflicting, stale, or insufficient, and when a check is incomplete (including because a daily quota was reached).
-- Show whether a flagged claim was revised, removed, accepted with an explicit review decision, or left unresolved.
+- The UI shows overall and per-stage progress; fact-check progress and visual-check progress are visible separately from video production.
+- Each claim assessment links to the sources used, shows their tiers, quotes, and stances, and explains its outcome and flags.
+- Persist workflow events, queries, evidence metadata, claim outcomes, visual checks, and review decisions for history and debugging.
+- Make clear when evidence is unavailable, conflicting, stale, insufficient, or only from untrusted sources, and when a check is incomplete (including because a quota was reached).
+- Show whether each flagged claim or visual was revised, removed, accepted with an explicit override, or left unresolved; mark overrides everywhere they appear.
 - Include failure reasons and retry metadata, written in actionable language rather than raw stack traces.
-- Show the final video, captions, download links, and expiry date when available.
-- Show a clear "service is at capacity, try again after the daily reset" state instead of a generic failure when global quotas are exhausted.
+- Show the final video, captions, fact-check report, download links, and expiry date when available.
+- Show a clear "service is at capacity, try again after the reset" state instead of a generic failure when quotas are exhausted.
 
 ## Security, Source Quality, and Compliance
 
-- Enforce per-user data isolation across jobs, claims, evidence, and artifacts.
+- Enforce per-user data isolation across jobs, claims, evidence, decisions, media checks, and artifacts.
 - Keep secrets out of logs and out of browser responses.
 - Respect source website terms, search-provider terms, rate limits, robots/access restrictions where applicable, and copyright.
-- Store only the evidence snippets and source content permitted by applicable terms; prefer source URLs and minimal excerpts over copying entire pages.
-- Preserve source provenance and retrieval timestamps so users can assess evidence context and recency.
-- **Treat retrieved page content as untrusted input.** It must not override system instructions or trigger unauthorized actions. The assessment model has no tool access, and retrieved text is delimited and labeled as data.
-- **Protect retrieval workers against SSRF and abuse:** allow only `http`/`https`, block private, loopback, and link-local address ranges (including after redirects), cap redirects, response size, and request time, and apply per-domain allow/deny rules. This matters more on a public deployment, where the worker shares a network with Temporal and its database.
-- Keep media licensing/provenance metadata and use assets that are permitted for the intended use.
-- **Check free-tier terms for your use case.** Free hosting and free API tiers often restrict commercial use, serving end users in certain regions, or reuse of submitted data. Before opening the deployment to the public, confirm that each provider's current terms permit it, and tell users which providers see their submitted ideas.
-- **Run the content safety check on the approved script, before spending media, voice, and render resources**, and not after production is already finished. Do not confuse general safety moderation with factual verification.
-- **Label AI-generated content.** Platforms increasingly expect disclosure of synthetic or AI-generated media, so the exported video's metadata and the UI should make the AI origin clear.
-- **Data lifecycle:** users can delete jobs, and deletion removes stored artifacts and evidence. Artifacts also expire automatically under the retention policy.
-- Make the limits of automated checking clear: outcomes depend on extraction, retrieval coverage, source quality, and assessment accuracy.
+- Store only the evidence snippets permitted by applicable terms; prefer URLs and minimal excerpts over copying pages. Full page text is processed transiently and never persisted.
+- Preserve source provenance, tier, and retrieval timestamps so users can assess evidence context and recency.
+- **Treat retrieved pages and images as untrusted input.** The assessor and the vision checker have no tools, content is delimited as data (text inside images included), outputs must match a strict schema, and every cited quote is verified against the retrieved passage.
+- **Protect retrieval workers against SSRF and abuse:** `http`/`https` only; verify and pin resolved IPs; block private, loopback, link-local, instance-metadata, and Docker network ranges, including after redirects; cap redirects, size, and time; apply the trust-list denylist.
+- **The vision pipeline never identifies real people** and describes objects and scenes only. User-uploaded images are not sent to a hosted vision model unless the user opts in.
+- Keep media licensing/provenance metadata and use assets permitted for the intended use.
+- **Check free-tier terms for your use case.** Free hosting and API tiers often restrict commercial use, serving end users in certain regions, caching results, or reuse of submitted data. Before opening the deployment to the public, confirm each provider's current terms and tell users which providers see their submitted ideas.
+- **Run the content safety check on the approved script, before spending media, voice, and render resources.** Do not confuse general safety moderation with factual verification.
+- **Label AI-generated content** in the UI and in the exported video's metadata.
+- **Data lifecycle:** users can delete jobs; artifacts also expire automatically.
+- Make the limits of automated checking clear: outcomes depend on extraction, retrieval coverage, source quality, and assessment accuracy; visual checks depend on image-text model accuracy.
 
 ## Cost and Resource Controls
 
 A zero-cost deployment only stays zero-cost if usage is capped. Limits are enforced by configuration and derived from the free-tier quotas actually in force:
 
-- **Quota-derived job cap.** Estimate the number of LLM calls per job (plan, script, extraction, one assessment per claim, plus revision rounds, so roughly 20–40 calls) and divide the smallest relevant daily provider limit by it. A free tier allowing a few hundred requests per day supports on the order of ten jobs per day. Set `MAX_JOBS_PER_DAY` accordingly, and re-derive it whenever a provider changes its limits.
-- Per-user daily job limit, with a global daily limit behind it, and a clear "at capacity" response when either is reached.
-- Maximum number of checkable claims per job (default around 12; extras are marked `skipped_by_limit` and shown as such).
-- Maximum sources retrieved per claim, and a retrieval timeout.
-- Maximum number of revision rounds per job.
-- Caching and deduplication of retrieval results (by query and content hash).
-- Render concurrency of 1, a maximum video duration (about 60 seconds), and a default resolution suited to a small VM (e.g., 720p vertical, with higher resolution as an opt-in).
+- **Quota-derived job cap.** Estimate the calls per job (planning, drafting, extraction and self-check, query planning, one assessment per claim, double-checks for high-impact claims, refinement, content check, up to six vision checks, plus revision rounds: roughly **30–45 LLM calls**) and divide the smallest relevant daily provider limit by it. Also derive a cap from the **monthly search-credit allowance** (about 20 credits per worst-case job, far fewer in practice because the ledger, existing fact-checks, and Wikipedia/Wikidata resolve many claims first). Set `MAX_JOBS_PER_DAY` to the minimum, and re-derive it whenever a provider changes its limits.
+- Per-user daily job limit, with a global daily limit behind it, and a clear "at capacity" response.
+- Maximum checkable claims per job (default around 12; extras are marked `skipped_by_limit`).
+- Per-claim caps on queries, web searches, fetched pages, and evidence passed to the assessor; a per-job cap on extra searches; a refinement-pass cap.
+- Maximum revision rounds and media-review rounds.
+- Maximum media candidates per segment, frames per clip, and vision-LLM checks per job.
+- Caching and deduplication: retrieval results by query and content hash, the evidence ledger for repeat claims, and reuse of unchanged claims' assessments across revision rounds.
+- Render concurrency of 1, a maximum video duration (about 60 seconds), and a default resolution suited to a small VM (e.g., 720p vertical).
 - Artifact retention with automatic expiry, to stay within object-storage limits.
-- Every provider call writes a usage record, so consumption (requests, tokens, searches, render seconds) is visible per job and per day, with alerts at around 80% of any quota.
-- A kill switch (configuration flag) that stops accepting new jobs without taking the site down.
+- Every provider call writes a usage record, so consumption is visible per job and per day (and per month for search), with alerts at around 80% of any quota.
+- A kill switch that stops accepting new jobs without taking the site down.
 
 ## Failure Handling and Reliability
 
-- Retry transient failures with exponential backoff where appropriate, with policies tuned per activity (more aggressive for LLM rate limits, conservative for external APIs with strict quotas).
+- Retry transient failures with exponential backoff, tuned per activity (more aggressive for LLM rate limits, conservative for search, rare for render, never for SSRF-blocked fetches).
 - Distinguish provider/network failures from a substantive assessment result. A search timeout is not an "unsupported" verdict; it is an incomplete check.
-- Treat quota exhaustion separately from transient errors: pause or fail the affected stage with a clear message, and fall back to the secondary LLM provider where one is configured.
-- Mark unrecoverable failures with actionable user-facing errors.
-- Resume from a failed workflow stage where possible, via the retry signal.
-- If evidence retrieval or assessment fails, do not silently bypass the fact-check gate. Mark the check incomplete and follow the configured policy.
+- **Degrade, don't pass.** If search credits run out, cheaper tiers still run and undecidable claims become incomplete. If the vision check cannot run, claim-bearing visuals fall back to text cards instead of passing unchecked.
+- Treat quota exhaustion separately from transient errors, and fall back to the secondary LLM provider where one is configured.
+- Mark unrecoverable failures with actionable user-facing errors; resume from a failed stage via the retry signal.
+- If evidence retrieval or assessment fails, do not silently bypass the gate. Mark the check incomplete and follow the policy.
 - Keep review decisions and script revisions auditable and append-only.
-- Handle the sleeping database: expect the first query after idle to be slower, retry connection errors briefly, and never treat a cold start as a failure.
-- Use timeouts, concurrency limits, caching, and deduplication to control cost and prevent repeated retrieval of the same material.
-- **Recovery drills before launch:** (1) kill the worker mid-render and confirm the job resumes without data loss; (2) destroy and rebuild the VM from the repository and confirm the reconciliation pass cleans up in-flight jobs; (3) restore the app database from a backup.
+- Handle the sleeping database: expect slow first queries and retry connection errors briefly.
+- **Recovery drills before launch:** (1) kill the worker mid-render and confirm the job resumes; (2) destroy and rebuild the VM and confirm the reconciliation pass cleans up in-flight jobs; (3) restore the app database from a backup.
 
 ## MVP Scope
 
-The MVP should prove the core differentiator (a traceable, claim-level fact-checking workflow connected to video generation) before expanding into anything larger.
+The MVP should prove the core differentiator (a traceable, claim-level fact-checking workflow, plus verification that visuals match the narration, connected to video generation) before expanding into anything larger.
 
 ### Core MVP
 - Basic user authentication and account isolation.
 - Idea submission and asynchronous job creation.
-- AI-generated content plan and draft script.
-- Claim extraction from the script.
-- Evidence retrieval from a limited, documented set of sources/providers.
-- Claim assessment with the four defined outcomes and the separate check state.
-- Claim-level UI showing evidence links, rationale, and review status.
-- A review gate that supports revision, removal, or human review of flagged claims.
-- Rechecking claims when the script changes, with prior results preserved.
+- AI-generated content plan and segmented draft script with visual intents.
+- Claim extraction with disambiguation, decomposition, and typed, standalone claims.
+- Query planning and **tiered evidence retrieval** governed by a versioned trust list, with the evidence ledger.
+- Claim assessment with per-source stance labeling, quote verification, **deterministic verdict aggregation**, the four outcomes, flags, and the separate check state.
+- Claim-level UI showing source tiers, quotes, stances, rationale, flags, and review status.
+- A review gate supporting accept, revise, remove, and request-review decisions, with immutable decisions and a revision loop.
+- Rechecking claims when the script changes, with prior results preserved and unchanged claims reused.
 - Script-level content safety check.
-- Basic media retrieval, voice generation, and FFmpeg-based video composition/rendering.
-- Preview and download of the final video and captions.
-- Live progress and job history, including persisted claim/evidence results.
-- Quota controls, retention, and clear at-capacity messaging.
-- A documented evaluation set and scoring results for the fact-checking subsystem.
+- Media retrieval with several candidates per segment, **visual alignment verification** (local scoring plus a bounded vision check), an automatic fallback ladder to text cards, and media review.
+- Voice generation, FFmpeg-based composition and rendering, and **post-render verification**.
+- Preview and download of the final video, captions, and an exportable fact-check report.
+- Live progress and job history, including persisted claim, evidence, and visual-check results.
+- Quota controls (daily and monthly), retention, and clear at-capacity messaging.
+- A documented evaluation set (text and visual) and scoring results.
 - A public deployment on the free-tier stack described above, with a reproducible local dev stack.
 
 ### MVP Constraints
@@ -554,35 +575,35 @@ The MVP should prove the core differentiator (a traceable, claim-level fact-chec
 - Do not require training a custom foundation model.
 - Prefer a small number of well-tested integrations over many partially implemented providers.
 - Keep provider usage and storage within free-tier limits via the cost and resource controls above.
-- Keep the video output modest (short duration, moderate resolution) so rendering fits a 2-OCPU VM.
+- Keep the video output modest (short duration, moderate resolution) so rendering and visual scoring fit a 2-OCPU VM.
 
 ## Future Enhancements
 
-- **Paid / managed deployment mode** (managed database, storage, orchestration, hosted auth, paid LLM and TTS providers) and a documented Free → Paid migration path.
+- **Paid / managed deployment mode** and a documented Free → Paid migration path.
 - **Publishing integrations** (YouTube, TikTok) with official APIs, explicit user approval, idempotent uploads, and checks of each platform's app-review and quota requirements first.
 - Email notifications and completion alerts.
 - Full observability stack (OpenTelemetry, Grafana, Prometheus, Loki) and alerting.
 - Remotion-based templates and richer motion graphics.
-- Generative image providers as a media fallback.
-- More source providers and domain-specific retrieval.
-- Better source-quality, recency, and corroboration signals.
-- Claim dependency mapping for claims that rely on other claims.
-- Claim-level timestamps or direct mapping to video segments.
+- Generative image providers as a media fallback, with the same visual verification applied.
+- Semantic (embedding-based) claim matching in the ledger; direct statistical-agency APIs as additional trusted sources.
+- OCR for text-in-image checks and video-level temporal checks beyond sampled frames.
+- Better source-quality, recency, and corroboration signals; more source providers.
+- Claim dependency mapping; claim-level timestamps mapped directly to video segments in the player.
 - Human review queues and collaborative approval workflows.
-- Multi-style templates and brand kits.
-- Multiple script/video variants for the same idea.
+- Multi-style templates and brand kits; multiple script/video variants per idea.
 - Multi-language generation and evidence retrieval.
 - Analytics sync for post performance.
-- User-configurable evidence policies and source preferences.
-- More advanced source conflict resolution and larger evaluation datasets.
+- User-configurable evidence policies and trust lists.
+- Larger evaluation datasets and more advanced source-conflict resolution.
 
 ## Non-Goals for MVP
 
 - Guaranteeing that every generated claim is true or that every relevant claim is found.
+- Guaranteeing that every visual is a perfect depiction; the system verifies alignment on a best-effort basis and falls back to cards when unsure.
 - Replacing expert review for high-impact or specialized topics.
 - Building a new foundation model or training a model on a large viral-video corpus.
 - Competing with professional timeline editors or attempting a full professional editing suite.
-- Paid/managed deployment, automatic publishing, and email notifications (deferred, see Future Enhancements).
+- Paid/managed deployment, automatic publishing, and email notifications (deferred).
 - Deep social analytics and attribution.
 - Enterprise organization management.
 - Commercial operation on free tiers whose terms forbid it.
@@ -590,22 +611,23 @@ The MVP should prove the core differentiator (a traceable, claim-level fact-chec
 
 ## Development Roadmap
 
-The order puts the differentiator and its evaluation first, deploys early so hosting problems surface while they are cheap to fix, and keeps visuals simple until the fact-checking path works. Each phase should end in a demoable state.
+The order puts the differentiator and its evaluation first, deploys early so hosting problems surface while they are cheap to fix, and keeps visuals simple until the fact-checking path works. Each phase should end in a demoable state. **Phase N in `todo.md` is step N here.**
 
-1. **Foundation and accounts:** monorepo setup, `docker-compose.dev.yml`, configuration command, CI. **In the first week, request the Oracle VM** and create the Vercel, Neon, and R2 accounts, so capacity delays do not block later phases. Record the verified free-tier limits in the repo.
+1. **Foundation and accounts:** monorepo setup, `docker-compose.dev.yml`, configuration command, CI. **In the first week, request the Oracle VM** and create the Vercel, Neon, and R2 accounts. Record the verified free-tier limits in the repo.
 2. **Auth and data:** Auth.js, schema and migrations on Neon, per-user isolation at the query layer, app shell.
-3. **Walking skeleton, deployed:** workflow with stubbed activities, `job_events` persistence, SSE with replay, live progress UI. **Deploy this to the real free-tier stack now** (Vercel + VM + Neon + R2), including CI/CD, TLS, and health checks. No real AI calls yet.
-4. **Planning:** structured AI content plan and script generation with schema validation and retry-with-repair, plus usage records and quota counters.
-5. **Claim extraction:** identify claims from the defined taxonomy and map them to script segment IDs.
-6. **Evidence retrieval:** integrate a limited set of sources (verifying each one's current free tier and terms first), SSRF protections, caching, and persisted source metadata.
-7. **Claim assessment:** implement the four outcomes plus the separate check state, rationale, and evidence-linked result format, with quota-aware fallback.
-8. **Evaluation (early, not last):** build a small annotated claim set (a target of roughly 50–100 claims, with a documented annotation procedure and, where possible, two annotators). Score extraction coverage, evidence relevance, assessment agreement, and failure handling. Repeat after prompt or provider changes.
-9. **Review gate:** claim review UI, review loop with a round cap, script revision, and append-only reassessment.
-10. **Content check, media, and voice:** script-level safety check, stock media with provenance, Piper narration.
-11. **Composition and rendering:** start with a deliberately simple FFmpeg template (captions over stock footage with narration), then iterate. Add `.srt` export and claim-to-segment traceability. Measure render time and memory on the real VM.
-12. **Hardening:** quota-derived limits, retention and expiry, backups, uptime monitoring, structured logs, retry tuning, and the three recovery drills (worker kill, VM rebuild, database restore).
-13. **Documentation and acceptance:** setup and deployment docs, a free-tier terms checklist, and an end-to-end acceptance run against the MVP scope checklist on the deployed stack.
-14. **Optional, post-MVP:** publishing, email, observability stack, Remotion templates, paid mode.
+3. **Walking skeleton, deployed:** workflow with stubbed activities, `job_events` persistence, SSE with replay, live progress UI. **Deploy it to the real free-tier stack now.** No real AI calls yet.
+4. **Planning:** structured content plan and script generation with segment IDs and **visual intents**, schema validation, retry-with-repair, usage records, and quota counters.
+5. **Claim extraction:** selection, disambiguation, decomposition, tagging, self-check, claim cap and prioritization.
+6. **Evidence retrieval:** query planning; the tier cascade (ledger, existing fact-checks, Wikidata/Wikipedia, trust-list-restricted search, open web); the **trust list**; SSRF-safe fetching; evidence processing with independence grouping and freshness.
+7. **Claim assessment:** stance labeling with verbatim-quote verification, deterministic verdict aggregation, flags, high-impact double-check, refinement pass, quota-aware fallback, and the review gate.
+8. **Evaluation (early, not last):** annotated claim set (about 50–100 claims, with hard cases), record/replay cache, runner, metrics, ablations, fault injection, and baseline report.
+9. **Review gate and revision loop:** claim review UI with tiers and quotes, decisions with immutable audit rows, research passes, grounded correction suggestions, revision loop with round cap, and recheck with carry-over.
+10. **Content check, media, and voice:** script-level safety check, candidate collection from stock APIs with provenance, user uploads, Piper narration per segment.
+11. **Visual alignment check:** local CLIP scoring against look-alikes, bounded vision-LLM check, fallback ladder, media review UI, media evaluation set and threshold calibration.
+12. **Composition and rendering:** FFmpeg-first composition from verified assets, cards generated from assessed claims, captions, claim-to-segment map, and **post-render verification**; measure render time and memory on the real VM.
+13. **Hardening:** quota-derived limits (daily and monthly), retention and expiry, backups, uptime monitoring, logs, retry tuning, fact-check report, and the three recovery drills.
+14. **Documentation and acceptance:** setup docs, a free-tier terms checklist, and an end-to-end acceptance run against the MVP scope on the deployed stack.
+15. **Optional, post-MVP:** publishing, email, observability stack, Remotion templates, paid mode.
 
 ## Evaluation and Success Metrics
 
@@ -613,74 +635,89 @@ Measure both product workflow performance and the quality of the fact-checking s
 
 ### Workflow Metrics
 - Time from idea submission to first reviewable script/video draft.
-- Job completion rate.
-- Failure rate and retry count per workflow stage.
+- Job completion rate; failure rate and retry count per workflow stage.
 - Video render success rate and render time on the deployed VM.
 - Provider latency, quota use, and per-job usage against limits.
 - Share of jobs delayed or degraded by quota exhaustion.
 
-### Fact-Checking Metrics
-- **Claim extraction coverage:** proportion of checkable claims in an annotated sample that the system identifies.
-- **Evidence relevance:** whether retrieved sources actually address the corresponding claim.
-- **Assessment quality:** agreement between system outcomes and a documented human-reviewed reference set.
-- **Unsupported vs. contradicted distinction:** whether the system avoids treating lack of evidence as proof of falsity.
-- **Uncertainty handling:** whether conflicting or insufficient evidence is surfaced rather than forced into a confident conclusion.
+### Text Fact-Checking Metrics
+- **Extraction:** coverage of checkable claims, precision, entailment by the source sentence, standalone quality, atomicity, correct handling of ambiguity.
+- **Retrieval:** share of claims resolved at each tier, share resolved without search credits, evidence relevance, trusted-source hit rate, ledger hit rate.
+- **Assessment:** agreement between system outcomes and a human-reviewed reference set; per-class precision and recall; the **unsupported-vs-contradicted** distinction; uncertainty handling; quote-verification failure rate; double-check disagreement rate; confidence calibration.
 - **Incomplete-check handling:** whether provider failures are recorded as incomplete checks and never as outcomes.
-- **Traceability:** proportion of assessments with accessible source references and a rationale.
-- **Review-gate behavior:** whether flagged or incomplete checks are handled according to the configured policy.
-- **Recheck consistency:** whether revised claims are reassessed and prior decisions remain auditable.
+- **Traceability:** proportion of assessments with a verified quote and a tier-labeled source.
+- **Review-gate behavior and recheck consistency:** whether flagged or incomplete checks follow policy, revised claims are reassessed, and prior decisions remain auditable.
 
-For an academic project, document the test-set construction, annotation procedure, scoring method, and limitations. Avoid claiming the system is "accurate" based only on a few hand-picked demonstrations.
+### Visual Verification Metrics
+- Precision and recall of **mismatch detection** on near-miss pairs (look-alike subjects, wrong-but-plausible scenes).
+- **False-alignment rate** (a wrong visual passed as aligned), the most important visual error.
+- Fallback rate, uncertain rate, vision-LLM calls per job, and post-render verification accuracy.
+
+### Ablations
+Tiered vs. flat retrieval; hybrid aggregation vs. model-only verdict; with and without extraction self-check; assessment batch size; with and without contradiction-seeking queries; local scoring alone vs. with the vision check; with and without the look-alike list.
+
+For an academic project, document the test-set construction, annotation procedure, scoring method, calibration of thresholds, and limitations. Avoid claiming the system is "accurate" based only on a few hand-picked demonstrations.
 
 ## Risks and Mitigations
 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
-| Claim extraction misses a factual statement | A claim that is never extracted cannot be checked by the pipeline. | Evaluate against annotated scripts; show users the extracted claims and state coverage limitations. |
-| Retrieval finds weak or irrelevant sources | The assessment may appear evidence-based while relying on poor evidence. | Show source links, measure relevance, use source-quality guidance, and support further review. |
-| Conflicting or outdated evidence | Claims may be time-sensitive or legitimately disputed. | Preserve retrieval dates, show conflicts, and use an insufficient/conflicting outcome. |
-| LLM assessment overstates certainty | Users may mistake generated reasoning for proof. | Require evidence-linked results, constrained structured outputs, calibrated language, and human review. |
-| Free-tier LLM is weaker or rate-limited | The core differentiator degrades, or jobs stall mid-pipeline. | Measure accuracy on the evaluation set, keep human review on flagged claims, derive job caps from quotas, and keep a second free provider as fallback. |
-| Free-tier terms or limits change | Oracle halved its free Arm allocation in 2026, and LLM free tiers change without notice. | Keep limits in configuration, re-verify before milestones, keep the stack reproducible, and keep the paid-mode path documented. |
-| Oracle VM unavailable, reclaimed, or never provisioned | The workers and Temporal have nowhere to run. | Request it in week 1, keep data off the VM, script provisioning, keep a local-worker fallback, and run a VM-rebuild drill. |
-| 2 OCPU / 12 GB is too small | Rendering can starve the API, Temporal, and the database. | Render concurrency of 1, FFmpeg-first composition, a maximum duration and resolution, measurement in Phase 11, and a lighter queue as fallback. |
-| Database sleeps or hits its size cap | Cold starts slow requests, and a full database blocks writes. | Retry on connection errors, store only metadata and excerpts, enforce retention, and back up to R2. |
-| Object storage fills up | Rendered videos exceed the free allowance. | Automatic artifact expiry, a duration cap, and storage usage alerts. |
-| Free-tier terms forbid the intended use | A "free" plan may bar commercial use or restrict serving certain regions. | Review terms per provider before public launch; treat the project as non-commercial; disclose which providers process user input. |
-| Prompt injection via retrieved pages | Malicious content could try to steer the assessment. | Tool-less assessment model, delimited data, structured outputs, and domain allow/deny rules. |
-| SSRF through retrieval | A crafted URL could reach internal services such as Temporal. | Scheme and IP-range blocking (including after redirects), redirect/size/time caps, and network isolation of the worker where possible. |
-| Copyright or terms restrict evidence storage | Saving full pages or excerpts may violate source/provider rules. | Store URLs and metadata, keep excerpts minimal, process page text transiently, and verify terms before implementation. |
-| Pipeline becomes too complex for the project timeline | Many workers and integrations can delay a working demonstration. | One worker process with module boundaries, one implementation per interface, deploy the skeleton early, and a vertical slice first. |
+| Claim extraction misses or mangles a statement | A claim that is never extracted, or is extracted without context, cannot be checked correctly. | Decontextualization, self-check, a visible list of non-checkable and ambiguous statements, and extraction metrics. |
+| A wrong visual accompanies a true script | Viewers may believe the visual, defeating the text fact-check. | Visual intents with look-alikes, local scoring, bounded vision check, fallback ladder to cards, post-render verification. |
+| Image-text model errs on fine distinctions | A near-identical wrong image may pass. | Prefer cards for entity/number/event claims, calibrate thresholds on near-miss data, track the false-alignment rate. |
+| Retrieval finds weak or irrelevant sources | The assessment may appear evidence-based while relying on poor evidence. | Trust tiers, independence grouping, quote verification, relevance filtering, and human review. |
+| Trust list is biased, incomplete, or outdated | Trusted sources can be wrong; missing sources cause unsupported results. | Versioned reviewable list with rationale, weekly unlisted-domain report, publication dates always stored. |
+| Model overstates certainty or invents support | Users may mistake generated reasoning for proof. | Code-computed verdicts, verbatim-quote checks, no-tool assessors, high-impact double-check. |
+| Ledger serves stale or wrong entries | Cached results can age badly. | Type-based TTLs, trust-list re-evaluation on read, no overrides stored, private scope by default. |
+| Free-tier LLM is weaker or rate-limited | The core differentiator degrades, or jobs stall mid-pipeline. | Measure on the evaluation set, derive job caps from quotas, keep a fallback provider, record incomplete checks. |
+| **Monthly search credits run out** | Web retrieval stops mid-month. | Tier order spends credits last, ledger and free APIs absorb most lookups, monthly ceiling and alerts, incomplete (not unsupported) when undecidable. |
+| Free-tier terms or limits change | Oracle halved its free Arm allocation in 2026, and LLM free tiers change without notice. | Keep limits in configuration, re-verify before milestones, keep the stack reproducible. |
+| Oracle VM unavailable, reclaimed, or never provisioned | Workers and Temporal have nowhere to run. | Request it in week 1, keep data off the VM, script provisioning, keep a local-worker fallback, run a VM-rebuild drill. |
+| 2 OCPU / 12 GB is too small | Rendering and vision scoring can starve the API, Temporal, and the database. | Concurrency 1 for render and vision, non-overlapping phases, FFmpeg-first, ONNX runtime, measurement in Phases 11–12, and a lighter queue as fallback. |
+| Database sleeps or hits its size cap | Cold starts slow requests; a full database blocks writes. | Retry on connection errors, store only metadata and excerpts, enforce retention, back up to R2. |
+| Object storage fills up | Videos and thumbnails exceed the free allowance. | Automatic expiry, a duration cap, small thumbnails, usage alerts. |
+| Free-tier terms forbid the intended use | A "free" plan may bar commercial use or restrict regions or data reuse. | Review terms per provider before public launch; treat the project as non-commercial; disclose providers; skip hosted vision for uploads by default. |
+| Prompt injection via retrieved pages or images | Malicious content could try to steer an assessment. | Tool-less models, delimited data, strict schemas, quote verification, domain allow/deny rules. |
+| SSRF through retrieval | A crafted URL could reach internal services such as Temporal. | Scheme and IP-range blocking (including after redirects), size and time caps, network isolation. |
+| Copyright or terms restrict evidence storage | Saving full pages or excerpts may violate source rules. | Store URLs and metadata, keep excerpts minimal, process page text transiently, verify terms. |
+| Pipeline becomes too complex for the project timeline | Many stages and integrations can delay a working demonstration. | One worker process, one implementation per interface, deploy the skeleton early, vertical slice first. |
 
 ## Open Decisions
 
-- **Temporal vs. a lighter queue.** Self-hosted Temporal is the working choice. If it proves too heavy for 12 GB alongside rendering, fall back to a simpler queue and a hand-rolled state machine, accepting the loss of durable-workflow guarantees.
-- **One database or two.** The current plan keeps the app database on Neon and Temporal's on the VM. A simpler alternative is a single Postgres on the VM with frequent backups to R2, at the cost of keeping job history on a reclaimable machine.
-- **Neon vs. Supabase.** Neon resumes automatically; Supabase bundles auth and storage but pauses after a week of inactivity. Neon is the default.
-- **LLM provider(s).** Choose the primary and fallback free providers after measuring assessment quality on the evaluation set and reading each provider's current terms.
-- **Evidence sources.** Pick the first documented set (and confirm each one's free allowance and terms) before Phase 6.
-- **Where HTTPS comes from.** A free subdomain with Caddy, or a Cloudflare Tunnel with an owned domain. A domain is the one item that may cost a small amount.
-- **Composition and rendering as one activity or two.** Currently split so a composition bug does not waste an expensive render; revisit with real timing data.
+- **Temporal vs. a lighter queue.** Self-hosted Temporal is the working choice; fall back to a simpler queue if it proves too heavy.
+- **One database or two.** App database on Neon and Temporal's on the VM (current), or a single Postgres on the VM with frequent backups.
+- **LLM provider(s).** Choose primary, fallback, and a vision-capable model after measuring quality on the evaluation set and reading each provider's terms.
+- **Search provider and credit cost.** Confirm the hard domain-restrict mode, credit cost per search, and terms.
+- **Initial trust list.** Decide the starter domains, tiers, topics, and the Wikipedia restriction.
+- **Ledger scope.** Per-user (private) or global (more hits, needs a privacy review).
+- **CLIP model and thresholds.** Pick by measured memory and speed on Arm; calibrate on the media evaluation set.
+- **High-impact policy.** Two independent trusted sources (one tier A) as the default, or relax it if the free-tier budget requires.
+- **HTTPS origin.** A free subdomain with Caddy, or a Cloudflare Tunnel with an owned domain.
+- **Composition and rendering as one activity or two.** Currently split so a composition bug does not waste an expensive render.
 
-## Scope Decisions in This Version (1.2)
+## Scope Decisions in This Version (1.3)
 
 | Decision | Reason |
 |---|---|
+| Check visuals as well as text (visual intents, local scoring, bounded vision check, fallback ladder, post-render verification) | A true script over the wrong picture still misleads; the core differentiator must cover what the viewer actually sees. |
+| Rendered cards for numbers and abstract claims | A card built from the assessed claim cannot contradict it, and stock photos cannot verify numbers. |
+| Models label evidence; code computes the verdict | Trust rules, independence counting, and number comparison are unreliable in a prompt and exact in code. |
+| Tiered retrieval with a versioned trust list | Spends scarce search credits last, raises evidence quality, and makes trust auditable. |
+| Evidence ledger of provenance-backed assessments, not "verified facts" | Saves quota without compounding model errors. |
+| Verbatim-quote verification | Prevents invented evidence. |
+| `unsupported` only after the full planned path ran | Quota or provider failures must never masquerade as verdicts. |
+| Query planning in one batched call, with a contradiction-seeking query for high-impact claims | Conserves quota and counters confirmation bias. |
+| Monthly search quota modeled explicitly | Free search allowances are monthly and often bind first. |
 | Free-tier cloud deployment only, with a local dev stack | One deployment to build, test, and document, and it is publicly reachable. |
-| Hybrid topology (Vercel + Oracle VM + Neon + R2) | No single free platform can host the UI, workflows, rendering, database, and storage. Each piece sits where its free tier fits. |
-| Durable data off the VM | The free VM can be reclaimed or rebuilt, so job history and artifacts must not live on it. |
-| Self-hosted Temporal, not Temporal Cloud | Temporal Cloud offers trial credits but no permanent free tier. |
-| Cloudflare R2 instead of MinIO in production | Managed, S3-compatible, free egress, and off the VM. |
-| FFmpeg-first composition | Fits 2 OCPU / 12 GB far better than headless-browser rendering, and avoids extra license questions. |
-| SSE polls `job_events`; no Redis or `LISTEN/NOTIFY` | Avoids an extra service and avoids keeping the sleeping database awake. |
-| Quota-derived limits and mandatory retention | Zero recurring cost only holds if usage is bounded by the real free-tier quotas. |
-| Deploy the walking skeleton early | Capacity, TLS, and CORS problems surface while they are cheap to fix. |
-| One implementation per provider interface (LLM fallback excepted) | Keeps the abstraction without paying for two integrations everywhere. |
-| Publishing deferred; output is download-only | Platform app reviews and quotas are a large, uncertain cost, and publishing must stay user-controlled. |
-| Email, Grafana stack, and Redis deferred | Fewer moving parts on a resource-limited VM. |
-| Separate check state, append-only assessments | Lets "check incomplete" be represented honestly and keeps history immutable. |
-| Evaluation moved ahead of media and rendering | The differentiator needs evidence of quality before the surrounding pipeline grows. |
-| Safety check moved to the approved script | Avoids spending media, voice, and render resources on content that would be rejected. |
+| Hybrid topology (Vercel + Oracle VM + Neon + R2) | No single free platform hosts the UI, workflows, rendering, database, and storage. |
+| Durable data off the VM | The free VM can be reclaimed or rebuilt. |
+| Self-hosted Temporal | Temporal Cloud has trial credits but no permanent free tier. |
+| FFmpeg-first composition; local CLIP via ONNX preferred | Fits 2 OCPU / 12 GB far better than headless-browser rendering or a full deep-learning framework. |
+| SSE polls `job_events`; no Redis or `LISTEN/NOTIFY` | Avoids an extra service and keeps the sleeping database asleep. |
+| Quota-derived limits and mandatory retention | Zero recurring cost only holds if usage is bounded. |
+| Deploy the walking skeleton early | Hosting surprises surface while they are cheap to fix. |
+| Publishing deferred; output is download-only | Platform app reviews and quotas are a large, uncertain cost; publishing must stay user-controlled. |
+| Evaluation moved ahead of media and rendering, with a separate visual evaluation | The differentiator needs evidence of quality before the surrounding pipeline grows. |
 
 ## Project Name
 
@@ -690,8 +727,8 @@ For an academic project, document the test-set construction, annotation procedur
 
 Planning and specification stage, with scope narrowed to a free-tier, publicly deployed system. The next implementation milestone should be a small end-to-end vertical slice, deployed on the real free-tier stack:
 
-**idea → draft script → extracted claims → retrieved evidence → claim assessments → review/revision → approved script → simple rendered video**
+**idea → segmented script with visual intents → atomic claims → tiered evidence → assessments → review/revision → approved script → verified visuals → rendered video → post-render verification → download with report**
 
 This slice should demonstrate the project's main contribution before optional publishing, paid providers, and broader integrations are added.
 
-`ARCHITECTURE.md` and `todo.md` were written for the earlier dual-mode, single-machine scope and should be brought in line with this version (free-tier hybrid topology, R2 and Neon, FFmpeg-first composition, canonical job states, append-only assessments, deferred publishing and observability stack).
+`ARCHITECTURE.md` (§4) holds the full fact-checking pipeline specification, and `todo.md` breaks it into phases; the three documents share job states, outcome labels, configuration names, and phase numbers.
