@@ -1,0 +1,3 @@
+{$API_HOST:localhost} {
+  reverse_proxy api:4000
+}

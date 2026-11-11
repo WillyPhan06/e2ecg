@@ -1,0 +1,7 @@
+version: 1
+updated: 2026-11-11
+tiers:
+  A: Primary or authoritative sources
+  B: Reputable secondary sources
+domains: []
+blocked_domains: []

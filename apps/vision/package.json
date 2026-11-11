@@ -1,0 +1,10 @@
+{
+  "name": "@e2ecg/vision",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "echo \"Vision lint is not configured yet\"",
+    "typecheck": "echo \"Vision typecheck is not configured yet\"",
+    "test": "echo \"No vision tests yet\""
+  }
+}

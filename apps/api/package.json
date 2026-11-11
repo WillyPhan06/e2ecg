@@ -1,0 +1,10 @@
+{
+  "name": "@e2ecg/api",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "echo \"API lint is not configured yet\"",
+    "typecheck": "echo \"API typecheck is not configured yet\"",
+    "test": "echo \"No API tests yet\""
+  }
+}

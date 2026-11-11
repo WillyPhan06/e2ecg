@@ -1,0 +1,99 @@
+services:
+  app-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: e2ecg
+      POSTGRES_PASSWORD: e2ecg
+      POSTGRES_DB: e2ecg
+    ports:
+      - '5432:5432'
+    volumes:
+      - app-postgres-data:/var/lib/postgresql/data
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+
+  temporal-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - temporal-postgres-data:/var/lib/postgresql/data
+
+  temporal:
+    image: temporalio/auto-setup:latest
+    depends_on:
+      - temporal-postgres
+    environment:
+      DB: postgresql
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: temporal-postgres
+    ports:
+      - '7233:7233'
+
+  temporal-ui:
+    image: temporalio/ui:latest
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - '8080:8080'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      API_PORT: 4000
+    ports:
+      - '4000:4000'
+    depends_on:
+      - app-postgres
+      - temporal
+      - minio
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/workers/Dockerfile
+    depends_on:
+      - temporal
+      - app-postgres
+      - minio
+
+  vision:
+    build:
+      context: .
+      dockerfile: apps/vision/Dockerfile
+    ports:
+      - '4100:4100'
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - '3000:3000'
+    depends_on:
+      - api
+
+volumes:
+  app-postgres-data:
+  minio-data:
+  temporal-postgres-data:

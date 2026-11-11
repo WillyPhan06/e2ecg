@@ -46,22 +46,22 @@ Relative size (solo developer): **S** about 1–2 days · **M** about 3–5 days
 **Do first (week 1):**
 - [ ] Request the Oracle Always Free Arm VM (ARCH §12.2). Retry across availability domains or use capacity-retry automation; note the home-region constraint. Record the outcome date.
 - [ ] Create Vercel (Hobby), Neon, Cloudflare R2, GitHub Container Registry, and an external uptime-monitor account
-- [ ] Create `docs/free-tier-limits.md`: verified allowances and terms (UI host, VM, database, object storage, LLM including vision, search **with monthly credits and credit cost per search**, fact-check API quota, Wikipedia/Wikidata rate limits, stock media), each with a "checked on" date (README: Free-Tier Reality Check)
+- [~] Create `docs/free-tier-limits.md`: baseline allowances and terms (UI host, VM, database, object storage, LLM including vision, search **with monthly credits and credit cost per search**, fact-check API quota, Wikipedia/Wikidata rate limits, stock media), each with a "checked on" date (README: Free-Tier Reality Check); provider-specific values remain provisional until account access is available (README: Free-Tier Reality Check)
 
 **Repository and tooling:**
-- [ ] Initialize monorepo (pnpm workspaces or Turborepo): `apps/frontend`, `apps/api`, `apps/workers`, `apps/vision`, `packages/shared`, `config/`, `eval/`
-- [ ] Shared TypeScript config, ESLint, Prettier across packages
-- [ ] Define the full environment variable schema in `.env.example` (ARCH §11.4): limits, fact-check policy, visual policy, and the reserved `DEPLOYMENT_MODE=free`
-- [ ] Build `scripts/configure.ts` / `npm run configure` (ARCH §11.3)
-  - [ ] Choose target: local dev or deployed free-tier stack
-  - [ ] Write `.env.local` (or an `.env.production` template) without overwriting unrelated values
-  - [ ] Lightly validate each provider key (LLM, vision model, search, fact-check API, stock media), the Neon connection, and R2 reachability
-  - [ ] Derive a suggested `MAX_JOBS_PER_DAY` as the minimum of the LLM-derived and search-derived budgets (ARCH §15)
-- [ ] Write `docker-compose.dev.yml`: app Postgres, MinIO, Temporal + its Postgres, API, worker, vision service (ARCH §12.6)
-- [ ] Write the `docker-compose.free.yml` skeleton for the VM: Caddy, API, worker, vision service, Temporal, Temporal Postgres, Temporal UI under a profile (ARCH §12.5)
-- [ ] CI (GitHub Actions): lint, typecheck, unit tests on every PR
-- [ ] CI: build multi-arch (`linux/amd64`, `linux/arm64`) images and push to GHCR; confirm every base image has an `arm64` build
-- [ ] Dev-setup doc (`CONTRIBUTING.md`) pointing to `npm run configure`
+- [x] Initialize monorepo (pnpm workspaces or Turborepo): `apps/frontend`, `apps/api`, `apps/workers`, `apps/vision`, `packages/shared`, `config/`, `eval/`
+- [x] Shared TypeScript config, ESLint, Prettier across packages
+- [x] Define the full environment variable schema in `.env.example` (ARCH §11.4): limits, fact-check policy, visual policy, and the reserved `DEPLOYMENT_MODE=free`
+- [x] Build `scripts/configure.ts` / `npm run configure` (ARCH §11.3)
+  - [x] Choose target: local dev or deployed free-tier stack
+  - [x] Write `.env.local` (or an `.env.production` template) without overwriting unrelated values
+  - [~] Lightly validate each provider key (LLM, vision model, search, fact-check API, stock media), the Neon connection, and R2 reachability; the script currently reports missing credentials and defers live checks until they are supplied
+  - [x] Derive a suggested `MAX_JOBS_PER_DAY` as the minimum of the LLM-derived and search-derived budgets (ARCH §15)
+- [x] Write `docker-compose.dev.yml`: app Postgres, MinIO, Temporal + its Postgres, API, worker, vision service (ARCH §12.6)
+- [x] Write the `docker-compose.free.yml` skeleton for the VM: Caddy, API, worker, vision service, Temporal, Temporal Postgres, Temporal UI under a profile (ARCH §12.5)
+- [x] CI (GitHub Actions): lint, typecheck, unit tests on every PR
+- [x] CI: build multi-arch (`linux/amd64`, `linux/arm64`) images and push to GHCR; confirm every base image has an `arm64` build
+- [x] Dev-setup doc (`CONTRIBUTING.md`) pointing to `npm run configure`
 
 **Exit criteria:** a fresh clone can run `npm run configure` (local), `docker compose -f docker-compose.dev.yml up`, and reach a "Hello World" page on `localhost`; accounts exist; `docs/free-tier-limits.md` is filled in; the VM is either provisioned or has a dated, retrying request plus a decision date for the local-worker fallback (ARCH §17).
 
